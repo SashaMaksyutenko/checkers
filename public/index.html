@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<!--[if lt IE 7]>      <html class="no-js lt-ie9 lt-ie8 lt-ie7"> <![endif]-->
+<!--[if IE 7]>         <html class="no-js lt-ie9 lt-ie8"> <![endif]-->
+<!--[if IE 8]>         <html class="no-js lt-ie9"> <![endif]-->
+<!--[if gt IE 8]><!-->
+<html class="no-js"> <!--<![endif]-->
+
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Play Checkers</title>
+
+    <meta name="Title" content="Play Checkers" />
+    <meta name="description"
+        content="Play Checkers is a HTML5 game where 2 player begins with 12 discs and places them on the 12 dark squares closest to player. Play against computer or against a friend and challenge yourself from a traditional 8 X 8 square, or custom board size from 8 x 8 to 12 x 12.">
+    <meta name="keywords"
+        content="draughts, capture, jump, king, strategy, opponent, disc, piece, board, traditional, classic">
+
+    <!-- for Facebook -->
+    <meta property="og:title" content="Play Checkers" />
+    <meta property="og:site_name" content="Play Checkers" />
+    <meta property="og:image" content="https://demonisblack.com/code/2022/playcheckers/game/share.jpg" />
+    <meta property="og:url" content="https://demonisblack.com/code/2022/playcheckers/game/" />
+    <meta property="og:description"
+        content="Checkers is a HTML5 game where 2 player begins with 12 discs and places them on the 12 dark squares closest to player. Play against computer or against a friend and challenge yourself from a traditional 8 X 8 square, or custom board size from 8 x 8 to 12 x 12.">
+
+    <!-- for Twitter -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Play Checkers" />
+    <meta name="twitter:description"
+        content="Play Checkers is a HTML5 game where 2 player begins with 12 discs and places them on the 12 dark squares closest to player. Play against computer or against a friend and challenge yourself from a traditional 8 X 8 square, or custom board size from 8 x 8 to 12 x 12." />
+    <meta name="twitter:image" content="https://demonisblack.com/code/2022/playcheckers/game/share.jpg" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+    <script>
+        if (navigator.userAgent.match(/IEMobile\/10\.0/)) {
+            var msViewportStyle = document.createElement("style");
+            msViewportStyle.appendChild(
+                document.createTextNode(
+                    "@-ms-viewport{width:device-width}"
+                )
+            );
+            document.getElementsByTagName("head")[0].
+                appendChild(msViewportStyle);
+        }
+    </script>
+
+    <link rel="shortcut icon" href="icon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="css/normalize.css">
+    <link rel="stylesheet" href="css/main.css">
+    <script src="js/vendor/modernizr-2.6.2.min.js"></script>
+</head>
+
+<body>
+    <!-- PERCENT LOADER START-->
+    <div id="mainLoader"><img src="assets/loader.png" /><br /><span>0</span></div>
+    <!-- PERCENT LOADER END-->
+
+    <!-- CONTENT START-->
+    <div id="mainHolder">
+
+        <!-- BROWSER NOT SUPPORT START-->
+        <div id="notSupportHolder">
+            <div class="notSupport">Your browser isn't supported.<br />Please update your browser in order to run the
+                game.</div>
+        </div>
+        <!-- BROWSER NOT SUPPORT END-->
+
+        <!-- CANVAS START-->
+        <div id="canvasHolder">
+            <canvas id="gameCanvas" width="1280" height="768"></canvas>
+            <img src="./assets/emoji0.png" width="12" height="12" id="emoji0" style="display:none;">
+            <img src="./assets/emoji1.png" width="12" height="12" id="emoji1" style="display:none;">
+            <img src="./assets/emoji2.png" width="12" height="12" id="emoji2" style="display:none;">
+            <img src="./assets/emoji3.png" width="12" height="12" id="emoji3" style="display:none;">
+            <img src="./assets/emoji4.png" width="12" height="12" id="emoji4" style="display:none;">
+            <img src="./assets/emoji5.png" width="12" height="12" id="emoji5" style="display:none;">
+            <img src="./assets/emoji6.png" width="12" height="12" id="emoji6" style="display:none;">
+            <img src="./assets/emoji7.png" width="12" height="12" id="emoji7" style="display:none;">
+            <img src="./assets/emoji8.png" width="12" height="12" id="emoji8" style="display:none;">
+            <img src="./assets/emoji9.png" width="12" height="12" id="emoji9" style="display:none;">
+            <img src="./assets/emoji10.png" width="12" height="12" id="emoji10" style="display:none;">
+        </div>
+        <!-- CANVAS END-->
+
+    </div>
+    <!-- CONTENT END-->
+
+    <script src="js/signalr-adapter.js"></script>
+    <script src="//ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script>window.jQuery || document.write('<script src="js/vendor/jquery.min.js"><\/script>')</script>
+
+    <script src="js/vendor/detectmobilebrowser.js"></script>
+    <script src="js/vendor/createjs.min.js"></script>
+    <script src="js/vendor/TweenMax.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+    <script src="js/plugins.js"></script>
+    <script src="js/sound.js"></script>
+    <script src="js/canvas.js"></script>
+    <script src="js/game.js"></script>
+    <script src="js/mobile.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/loader.js"></script>
+    <script src="js/init.js"></script>
+
+</body>
+
+<!-- Global site tag (gtag.js) - Google Analytics -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-J3KV19V6W8"></script>
+<script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    gtag('config', 'G-J3KV19V6W8');
+
+    try {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tokenkey = urlParams.get('t');
+        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+
+        if ((tokenkey == undefined || tokenkey == '') && !isLocal) {
+            // 🔧 FIX: Check localStorage before giving up — token may be saved from previous session
+            var savedToken = localStorage.getItem('playerToken') || localStorage.getItem('t');
+            if (savedToken && savedToken !== '' && savedToken !== 'null') {
+                window.location.replace('/game?t=' + encodeURIComponent(savedToken));
+            } else {
+                redirectToWithAuth('https://beta7.player1.win/games/2/checkers', 'Token not found', 0);
+            }
+        }
+    } catch (error) {
+        if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
+            // 🔧 FIX: Same localStorage fallback in catch block
+            var savedToken2 = null;
+            try { savedToken2 = localStorage.getItem('playerToken') || localStorage.getItem('t'); } catch(e) {}
+            if (savedToken2 && savedToken2 !== '' && savedToken2 !== 'null') {
+                window.location.replace('/game?t=' + encodeURIComponent(savedToken2));
+            } else {
+                redirectToWithAuth('https://beta7.player1.win/games/2/checkers', 'Token not found', 0);
+            }
+        }
+    }
+
+    function redirectToWithAuth(url, authToken, noError) {
+        var form = document.createElement('form');
+        form.method = 'GET';
+        form.action = url;
+
+        var headerInput = document.createElement('input');
+        headerInput.type = 'hidden';
+
+        if (noError == 1) {
+            headerInput.name = 't';
+            const _urlParams = new URLSearchParams(window.location.search);
+            const _invite_room = _urlParams.get('invite_room');
+            if (_invite_room != undefined && _invite_room != '') {
+                var groupInput = document.createElement('input');
+                groupInput.type = 'hidden';
+                groupInput.name = 'invite_room';
+                groupInput.value = _invite_room;
+                form.appendChild(groupInput);
+            }
+        } else {
+            headerInput.name = 'e';
+        }
+        headerInput.value = authToken;
+        form.appendChild(headerInput);
+        document.body.appendChild(form);
+        form.submit();
+    }
+</script>
+
+</html>

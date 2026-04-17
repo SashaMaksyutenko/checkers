@@ -1,0 +1,254 @@
+﻿using System.Collections.Concurrent;
+using CheckersGame.Models;
+using Microsoft.Data.Sqlite;
+
+namespace CheckersGame.Services;
+
+public class GameService
+{
+    private readonly ILogger<GameService> _logger;
+    private readonly string _dbPath;
+
+    private readonly ConcurrentDictionary<string, GameRoom> _rooms = new();
+    private readonly ConcurrentDictionary<string, PlayerInfo> _waitingPlayers = new();
+    private readonly ConcurrentDictionary<string, PlayerInfo> _groupPlayers = new();
+    private readonly ConcurrentDictionary<string, System.Timers.Timer> _disconnectTimers = new();
+
+    public GameService(ILogger<GameService> logger, IConfiguration config)
+    {
+        _logger = logger;
+        _dbPath = config["SqlitePath"] ?? "checkers_game.db";
+        _logger.LogInformation("GameService starting, DB path: {path}", _dbPath);
+        try { InitDb(); _logger.LogInformation("InitDb OK"); }
+        catch (Exception ex) { _logger.LogError("InitDb FAILED: {msg}\n{stack}", ex.Message, ex.StackTrace); throw; }
+        try { RestoreRoomsFromDb(); _logger.LogInformation("RestoreRoomsFromDb OK"); }
+        catch (Exception ex) { _logger.LogError("RestoreRoomsFromDb FAILED: {msg}\n{stack}", ex.Message, ex.StackTrace); }
+    }
+
+    // ── SQLite ────────────────────────────────────────────────────────────────
+    private void InitDb()
+    {
+        using var conn = OpenDb();
+        conn.Execute(@"
+            CREATE TABLE IF NOT EXISTS game_rooms (
+                room_name       TEXT PRIMARY KEY,
+                player1_json    TEXT NOT NULL,
+                player2_json    TEXT NOT NULL,
+                current_player  INTEGER NOT NULL DEFAULT 0,
+                is_bot_game     INTEGER NOT NULL DEFAULT 0,
+                created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+            );");
+        _logger.LogInformation("SQLite DB initialized at {path}", _dbPath);
+    }
+
+    private SqliteConnection OpenDb()
+    {
+        var conn = new SqliteConnection($"Data Source={_dbPath}");
+        conn.Open();
+        return conn;
+    }
+
+    private void SaveRoomToDb(GameRoom room)
+    {
+        try
+        {
+            using var conn = OpenDb();
+            conn.Execute(@"
+                INSERT OR REPLACE INTO game_rooms
+                    (room_name, player1_json, player2_json, current_player, is_bot_game)
+                VALUES (@room, @p1, @p2, @cp, @bot)",
+                new
+                {
+                    room = room.RoomName,
+                    p1 = System.Text.Json.JsonSerializer.Serialize(room.Player1),
+                    p2 = System.Text.Json.JsonSerializer.Serialize(room.Player2),
+                    cp = room.CurrentPlayer,
+                    bot = room.IsBotGame ? 1 : 0
+                });
+        }
+        catch (Exception ex) { _logger.LogError("SaveRoomToDb: {msg}", ex.Message); }
+    }
+
+    private void DeleteRoomFromDb(string roomName)
+    {
+        try
+        {
+            using var conn = OpenDb();
+            conn.Execute("DELETE FROM game_rooms WHERE room_name = @room", new { room = roomName });
+        }
+        catch (Exception ex) { _logger.LogError("DeleteRoomFromDb: {msg}", ex.Message); }
+    }
+
+    private void RestoreRoomsFromDb()
+    {
+        try
+        {
+            using var conn = OpenDb();
+            using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT room_name, player1_json, player2_json, current_player, is_bot_game FROM game_rooms";
+            using var reader = cmd.ExecuteReader();
+            int count = 0;
+            while (reader.Read())
+            {
+                var room = new GameRoom
+                {
+                    RoomName = reader.GetString(0),
+                    Player1 = System.Text.Json.JsonSerializer.Deserialize<PlayerInfo>(reader.GetString(1))!,
+                    Player2 = System.Text.Json.JsonSerializer.Deserialize<PlayerInfo>(reader.GetString(2))!,
+                    CurrentPlayer = reader.GetInt32(3),
+                    IsBotGame = reader.GetInt32(4) == 1
+                };
+                _rooms[room.RoomName] = room;
+                count++;
+            }
+            _logger.LogInformation("Restored {count} rooms from SQLite", count);
+        }
+        catch (Exception ex) { _logger.LogError("RestoreRoomsFromDb: {msg}", ex.Message); }
+    }
+
+    // ── Waiting players ───────────────────────────────────────────────────────
+    public bool IsWaiting(string entityId)
+        => _waitingPlayers.ContainsKey(entityId);
+
+    public void AddWaiting(PlayerInfo player)
+        => _waitingPlayers[player.EntityId] = player;
+
+    public void AddWaitingPlayer(PlayerInfo player)
+        => AddWaiting(player);
+
+    public void RemoveWaiting(string entityId)
+        => _waitingPlayers.TryRemove(entityId, out _);
+
+    public void RemoveWaitingByConnectionId(string connectionId)
+    {
+        var player = _waitingPlayers.Values.FirstOrDefault(p => p.Id == connectionId);
+        if (player != null) _waitingPlayers.TryRemove(player.EntityId, out _);
+    }
+
+    public (PlayerInfo? p1, PlayerInfo? p2) TryMatchWaiting()
+    {
+        if (_waitingPlayers.Count < 2) return (null, null);
+        var list = _waitingPlayers.Values.Take(2).ToList();
+        _waitingPlayers.TryRemove(list[0].EntityId, out _);
+        _waitingPlayers.TryRemove(list[1].EntityId, out _);
+        return (list[0], list[1]);
+    }
+
+    // ── Group players ─────────────────────────────────────────────────────────
+    public bool IsInGroup(string entityId, string inviteRoom)
+        => _groupPlayers.ContainsKey(entityId + "_" + inviteRoom);
+
+    public void AddGroupPlayer(PlayerInfo player)
+        => _groupPlayers[player.EntityId + "_" + player.InviteRoom] = player;
+
+    public List<PlayerInfo> GetGroupPlayers(string inviteRoom)
+        => _groupPlayers.Values.Where(p => p.InviteRoom == inviteRoom).ToList();
+
+    public void RemoveGroupPlayer(string entityId, string inviteRoom)
+        => _groupPlayers.TryRemove(entityId + "_" + inviteRoom, out _);
+
+    public void RemoveGroupByConnectionId(string connectionId)
+    {
+        var player = _groupPlayers.Values.FirstOrDefault(p => p.Id == connectionId);
+        if (player != null)
+            _groupPlayers.TryRemove(player.EntityId + "_" + player.InviteRoom, out _);
+    }
+
+    // ── Rooms ─────────────────────────────────────────────────────────────────
+    public bool IsInRoom(string entityId)
+        => _rooms.Values.Any(r =>
+            r.Player1.EntityId == entityId || r.Player2.EntityId == entityId);
+
+    public GameRoom? FindRoomByEntityId(string entityId)
+        => _rooms.Values.FirstOrDefault(r =>
+            r.Player1.EntityId == entityId || r.Player2.EntityId == entityId);
+
+    public GameRoom? FindRoomByConnectionId(string connectionId)
+        => _rooms.Values.FirstOrDefault(r =>
+            r.Player1.Id == connectionId || r.Player2.Id == connectionId);
+
+    // ── FIX: пошук кімнати по TokenId (для reconnect без SOAP) ───────────────
+    public GameRoom? FindRoomByToken(string tokenId)
+        => _rooms.Values.FirstOrDefault(r =>
+            r.Player1.TokenId == tokenId || r.Player2.TokenId == tokenId);
+
+    public GameRoom? GetRoom(string roomName)
+    {
+        _rooms.TryGetValue(roomName, out var room);
+        return room;
+    }
+
+    public string GenerateRoomName()
+        => $"Room-{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+
+    public void AddRoom(GameRoom room)
+    {
+        _rooms[room.RoomName] = room;
+        SaveRoomToDb(room);
+        _logger.LogInformation("Room added: {room}", room.RoomName);
+    }
+
+    public void RemoveRoom(string roomName)
+    {
+        _rooms.TryRemove(roomName, out _);
+        DeleteRoomFromDb(roomName);
+        _logger.LogInformation("Room removed: {room}", roomName);
+    }
+
+    public void UpdateRoom(GameRoom room)
+    {
+        _rooms[room.RoomName] = room;
+        SaveRoomToDb(room);
+    }
+
+    // ── Disconnect / Reconnect ────────────────────────────────────────────────
+    public void StartDisconnectTimer(string entityId, Func<Task> onExpired)
+    {
+        CancelDisconnectTimer(entityId);
+        var timer = new System.Timers.Timer(60_000);
+        timer.AutoReset = false;
+        timer.Elapsed += (_, _) =>
+        {
+            CancelDisconnectTimer(entityId);
+            Task.Run(async () =>
+            {
+                try { await onExpired(); }
+                catch (Exception ex) { _logger.LogError("DisconnectTimer callback error: {msg}", ex.Message); }
+            });
+        };
+        _disconnectTimers[entityId] = timer;
+        timer.Start();
+        _logger.LogInformation("Disconnect timer started for {entity}", entityId);
+    }
+
+    public void CancelDisconnectTimer(string entityId)
+    {
+        if (_disconnectTimers.TryRemove(entityId, out var timer))
+        {
+            timer.Stop();
+            timer.Dispose();
+        }
+    }
+
+    public bool HasDisconnectTimer(string entityId)
+        => _disconnectTimers.ContainsKey(entityId);
+}
+
+// ── SQLite helper ─────────────────────────────────────────────────────────────
+internal static class SqliteExtensions
+{
+    public static void Execute(this SqliteConnection conn, string sql, object? parameters = null)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = sql;
+        if (parameters != null)
+            foreach (var prop in parameters.GetType().GetProperties())
+            {
+                var p = cmd.CreateParameter();
+                p.ParameterName = "@" + prop.Name;
+                p.Value = prop.GetValue(parameters) ?? DBNull.Value;
+                cmd.Parameters.Add(p);
+            }
+        cmd.ExecuteNonQuery();
+    }
+}

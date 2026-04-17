@@ -1,0 +1,161 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "A:\\Documents\\checkers\\CheckersGame\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|a:\\documents\\checkers\\checkersgame\\checkersgame\\services\\soapservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|solutionrelative:checkersgame\\services\\soapservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|a:\\documents\\checkers\\checkersgame\\checkersgame\\controllers\\authcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|solutionrelative:checkersgame\\controllers\\authcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|a:\\documents\\checkers\\checkersgame\\checkersgame\\controllers\\gamecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|solutionrelative:checkersgame\\controllers\\gamecontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|a:\\documents\\checkers\\checkersgame\\checkersgame\\checkersgame.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|",
+      "RelativeMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|solutionrelative:checkersgame\\checkersgame.csproj||{FA3CD31E-987B-443A-9B81-186104E8DAC1}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|a:\\documents\\checkers\\checkersgame\\checkersgame\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|solutionrelative:checkersgame\\program.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|a:\\documents\\checkers\\checkersgame\\checkersgame\\appsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}",
+      "RelativeMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|solutionrelative:checkersgame\\appsettings.json||{90A6B3A7-C1A3-4009-A288-E2FF89E96FA0}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|a:\\documents\\checkers\\checkersgame\\checkersgame\\hubs\\checkershub.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|solutionrelative:checkersgame\\hubs\\checkershub.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|a:\\documents\\checkers\\checkersgame\\checkersgame\\js-game-fix.patch||{8B382828-6202-11D1-8870-0000F87579D2}",
+      "RelativeMoniker": "D:0:0:{B7368F9E-F997-9E2D-218E-90797847818E}|CheckersGame\\CheckersGame.csproj|solutionrelative:checkersgame\\js-game-fix.patch||{8B382828-6202-11D1-8870-0000F87579D2}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 4,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "js-game-fix.patch",
+              "DocumentMoniker": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\js-game-fix.patch",
+              "RelativeDocumentMoniker": "CheckersGame\\js-game-fix.patch",
+              "ToolTip": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\js-game-fix.patch",
+              "RelativeToolTip": "CheckersGame\\js-game-fix.patch",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAGcAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2026-04-03T21:57:45.985Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "CheckersGame",
+              "DocumentMoniker": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\CheckersGame.csproj",
+              "RelativeDocumentMoniker": "CheckersGame\\CheckersGame.csproj",
+              "ToolTip": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\CheckersGame.csproj",
+              "RelativeToolTip": "CheckersGame\\CheckersGame.csproj",
+              "ViewState": "AgIAAAEAAAAAAAAAAAAmwBAAAAAKAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000758|",
+              "WhenOpened": "2026-04-03T21:10:53.477Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:1:0:{e8034f19-ab72-4f06-83fd-f6832b41aa63}"
+            },
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{c6f34f0d-7ae5-4f3a-be61-fe0c21ae9eb8}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "SoapService.cs",
+              "DocumentMoniker": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Services\\SoapService.cs",
+              "RelativeDocumentMoniker": "CheckersGame\\Services\\SoapService.cs",
+              "ToolTip": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Services\\SoapService.cs",
+              "RelativeToolTip": "CheckersGame\\Services\\SoapService.cs",
+              "ViewState": "AgIAAAkAAAAAAAAAAAAQwJ4AAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-04-02T16:41:23.396Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "CheckersHub.cs",
+              "DocumentMoniker": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Hubs\\CheckersHub.cs",
+              "RelativeDocumentMoniker": "CheckersGame\\Hubs\\CheckersHub.cs",
+              "ToolTip": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Hubs\\CheckersHub.cs",
+              "RelativeToolTip": "CheckersGame\\Hubs\\CheckersHub.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA0BAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-04-01T20:31:13.174Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "GameController.cs",
+              "DocumentMoniker": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Controllers\\GameController.cs",
+              "RelativeDocumentMoniker": "CheckersGame\\Controllers\\GameController.cs",
+              "ToolTip": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Controllers\\GameController.cs",
+              "RelativeToolTip": "CheckersGame\\Controllers\\GameController.cs",
+              "ViewState": "AgIAAKkAAAAAAAAAAAAQwJQAAAApAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-04-01T12:03:24.545Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "AuthController.cs",
+              "DocumentMoniker": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Controllers\\AuthController.cs",
+              "RelativeDocumentMoniker": "CheckersGame\\Controllers\\AuthController.cs",
+              "ToolTip": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Controllers\\AuthController.cs",
+              "RelativeToolTip": "CheckersGame\\Controllers\\AuthController.cs",
+              "ViewState": "AgIAAAwAAAAAAAAAAAAAACYAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-04-01T11:57:54.652Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "Program.cs",
+              "DocumentMoniker": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Program.cs",
+              "RelativeDocumentMoniker": "CheckersGame\\Program.cs",
+              "ToolTip": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\Program.cs",
+              "RelativeToolTip": "CheckersGame\\Program.cs",
+              "ViewState": "AgIAAFcAAAAAAAAAAAAAAGoAAAAKAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-04-01T11:30:57.168Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "appsettings.json",
+              "DocumentMoniker": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\appsettings.json",
+              "RelativeDocumentMoniker": "CheckersGame\\appsettings.json",
+              "ToolTip": "A:\\Documents\\checkers\\CheckersGame\\CheckersGame\\appsettings.json",
+              "RelativeToolTip": "CheckersGame\\appsettings.json",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAwAAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001642|",
+              "WhenOpened": "2026-04-01T11:29:23.763Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

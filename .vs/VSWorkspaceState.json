@@ -1,0 +1,14 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\CheckersGame",
+    "\\CheckersGame\\CheckersGame",
+    "\\CheckersGame\\CheckersGame\\Controllers",
+    "\\CheckersGame\\CheckersGame\\Hubs",
+    "\\CheckersGame\\CheckersGame\\Services",
+    "\\public",
+    "\\public\\js"
+  ],
+  "SelectedNode": "\\public\\js\\canvas.js",
+  "PreviewInSolutionExplorer": false
+}

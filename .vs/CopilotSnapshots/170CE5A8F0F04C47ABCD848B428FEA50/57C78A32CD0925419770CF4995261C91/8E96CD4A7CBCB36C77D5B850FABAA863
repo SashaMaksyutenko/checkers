@@ -1,0 +1,279 @@
+﻿using System.Text.Json;
+using CheckersGame.Services;
+using CheckersGame.Models;
+
+namespace CheckersGame.Controllers;
+
+public static class GameController
+{
+    public static async Task Result(HttpContext ctx)
+    {
+        var soap = ctx.RequestServices.GetRequiredService<SoapService>();
+        var form = await ctx.Request.ReadFormAsync();
+
+        var winner = form["winner"].ToString();
+        var userJson = form["user"].ToString();
+        var opponentJson = form["oppenent"].ToString();
+
+        var user = JsonSerializer.Deserialize<PlayerInfo>(
+            string.IsNullOrWhiteSpace(userJson) ? "{}" : userJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var opponent = JsonSerializer.Deserialize<PlayerInfo>(
+            string.IsNullOrWhiteSpace(opponentJson) ? "{}" : opponentJson,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        if (user == null || opponent == null)
+        {
+            await ctx.Response.WriteAsJsonAsync(new { success = false });
+            return;
+            }
+
+        try
+        {
+            if (!string.IsNullOrEmpty(winner))
+            {
+                int r1 = user.EntityId == winner ? 2 : 3;
+                int r2 = opponent.EntityId == winner ? 2 : 3;
+
+                await soap.EntityEntryLog(user.TokenId, r1);
+                await soap.EntityEntryLog(opponent.TokenId, r2);
+
+                var result = await soap.EntityEntryUpdate(
+                    user.TokenId, opponent.TokenId, user.GamesEntryID, winner);
+
+                if (result != null)
+                {
+                    await ctx.Response.WriteAsJsonAsync(new
+                    {
+                        success = true,
+                        token = user.TokenId,
+                        PriseUsd = result.PrizeUSD
+                    });
+                    return;
+                }
+            }
+            else
+            {
+                await soap.EntityEntryLog(user.TokenId, 4);
+                await soap.EntityEntryLog(opponent.TokenId, 4);
+                await ctx.Response.WriteAsJsonAsync(new { success = true, token = user.TokenId });
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Result error: {ex.Message}");
+        }
+
+        await ctx.Response.WriteAsJsonAsync(new { success = false });
+    }
+
+    public static async Task GetBotInfo(HttpContext ctx)
+    {
+        var soap = ctx.RequestServices.GetRequiredService<SoapService>();
+        var t = ctx.Request.Query["t"].ToString();
+        var betUsd = double.TryParse(ctx.Request.Query["betUsd"].ToString(),
+            System.Globalization.NumberStyles.Any,System.Globalization.CultureInfo.InvariantCulture, out var b) ? b : 0;
+
+             var host0 = ctx.Request.Host.Host;
+        if (host0 == "localhost" || host0 == "127.0.0.1")
+        {
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                username = "Bot(99999)",
+                CountryName = "UA",
+                TokenId = "bot-token",
+                entityId = "99999",
+                betUsd,
+                Status = 0,
+                depth = 1
+            });
+            return;
+        }
+
+        try
+        {
+            var result = await soap.BotGet(t, betUsd);
+            if (result == null)
+            {
+                ctx.Response.StatusCode = 400;
+                await ctx.Response.WriteAsJsonAsync(new { error = "No players available" });
+                return;
+            }
+
+            var arr = JsonSerializer.Deserialize<JsonElement[]>(result.Value.GetRawText());
+            if (arr == null || arr.Length == 0)
+            {
+                ctx.Response.StatusCode = 400;
+                await ctx.Response.WriteAsJsonAsync(new { error = "No players available" });
+                return;
+            }
+
+            var bot = arr[0];
+            var level = int.TryParse(
+                bot.TryGetProperty("game_level", out var lvl) ? lvl.GetString() : "1",
+                out var l) ? l : 1;
+
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                username = $"{bot.GetProperty("Name").GetString()}({bot.GetProperty("entityId").GetString()})",
+                CountryName = bot.TryGetProperty("CountryName", out var cn) ? cn.GetString() : "",
+                TokenId = bot.GetProperty("TokenId").GetString(),
+                entityId = bot.GetProperty("entityId").GetString(),
+                betUsd,
+                Status = 0,
+                depth = level * 3 - 2
+            });
+        }
+         catch (Exception ex)
+        {
+            ctx.Response.StatusCode = 400;
+            await ctx.Response.WriteAsJsonAsync(new { error = ex.Message });
+        }
+    }
+
+    public static async Task GetUserInfo(HttpContext ctx)
+    {
+        var soap = ctx.RequestServices.GetRequiredService<SoapService>();
+        var game = ctx.RequestServices.GetRequiredService<GameService>();
+        var logger = ctx.RequestServices.GetRequiredService<ILogger<SoapService>>();
+        var t = ctx.Request.Query["t"].ToString();
+
+        if (string.IsNullOrEmpty(t))
+        {
+            ctx.Response.StatusCode = 401;
+            await ctx.Response.WriteAsJsonAsync(new { error = "Token required" });
+            return;
+        }
+
+        var host = ctx.Request.Host.Host;
+        if (host == "localhost" || host == "127.0.0.1")
+        {
+            var mockId = Math.Abs(t.GetHashCode() % 99999).ToString();
+            logger.LogInformation("GetUserInfo localhost bypass, mockId: {id}", mockId);
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                username = $"TestUser({mockId})",
+                Name = "TestUser",
+                betUsd = 5.0,
+                Status = "0",
+                CountryName = "UA",
+                TokenId = t,
+                gameID = 2,
+                entityId = mockId
+            });
+            return;
+        }
+
+        var existingRoom = game.FindRoomByToken(t);
+        if (existingRoom != null)
+        {
+            var cached = existingRoom.Player1.TokenId == t
+                ? existingRoom.Player1
+                : existingRoom.Player2;
+
+            logger.LogInformation("GetUserInfo: token found in active room {room}", existingRoom.RoomName);
+
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                username = cached.PlayerName,
+                Name = cached.PlayerName,
+                betUsd = cached.BetUsd,
+                Status = cached.Status,
+                CountryName = cached.CountryName,
+                TokenId = t,
+                gameID = cached.GameID,
+                entityId = cached.EntityId
+            });
+            return;
+        }
+
+        try
+        {
+            var result = await soap.EntityGet(t);
+            if (result == null || result.Value.TryGetProperty("ResultCode", out _))
+            {
+                ctx.Response.StatusCode = 401;
+                await ctx.Response.WriteAsJsonAsync(new { error = "Invalid credentials" });
+                return;
+            }
+
+            var userInfo = result.Value;
+
+            var name = userInfo.TryGetProperty("Name", out var n) ? n.GetString() ?? "" : "";
+            var entityId = userInfo.TryGetProperty("EntityId", out var eid)
+                ? eid.ValueKind == JsonValueKind.Number
+                    ? eid.GetInt64().ToString()
+                    : eid.GetString() ?? ""
+                : "";
+            var betUsd = userInfo.TryGetProperty("betUsd", out var bv) ? bv.GetDouble() : 0;
+            var status = userInfo.TryGetProperty("Status", out var s) ? s.GetInt32().ToString() : "0";
+            var countryName = userInfo.TryGetProperty("countryname", out var c) ? c.GetString() ?? "" : "";
+
+            await ctx.Response.WriteAsJsonAsync(new
+            {
+                username = $"{name}({entityId})",
+                Name = name,
+                betUsd,
+                Status = status,
+                CountryName = countryName,
+                TokenId = t,
+                gameID = 2,
+                entityId
+            });
+        }
+        catch (Exception ex)
+        {
+            ctx.Response.StatusCode = 401;
+            await ctx.Response.WriteAsJsonAsync(new { error = ex.Message });
+        }
+    }
+     public static async Task GetPosition(HttpContext ctx)
+     {
+         var logger = ctx.RequestServices.GetRequiredService<ILogger<SoapService>>();
+         var form = await ctx.Request.ReadFormAsync();
+         var data = form["data"].ToString();
+
+         try
+         {
+             logger.LogInformation("GetPosition: processing data");
+             using var client = new System.Net.Http.HttpClient();
+             var content = new System.Net.Http.StringContent(
+                 JsonSerializer.Serialize(new { data }),
+                 System.Text.Encoding.UTF8, "application/json");
+             var response = await client.PostAsync("http://localhost:3003/extract-move", content);
+             var resultStr = await response.Content.ReadAsStringAsync();
+             ctx.Response.ContentType = "application/json";
+             await ctx.Response.WriteAsync(resultStr);
+         }
+         catch (Exception ex)
+         {
+             logger.LogError("GetPosition error: {msg}", ex.Message);
+             await ctx.Response.WriteAsJsonAsync(new { success = false, error = ex.Message });
+         }
+     }
+
+     public static async Task SetLog(HttpContext ctx)
+     {
+         var soap = ctx.RequestServices.GetRequiredService<SoapService>();
+         var logger = ctx.RequestServices.GetRequiredService<ILogger<SoapService>>();
+         var status2 = ctx.Request.Query["status2"].ToString();
+         var status3 = ctx.Request.Query["status3"].ToString();
+         var isDraw = ctx.Request.Query["isDraw"].ToString();
+
+         try
+         {
+             int result = isDraw == "1" ? 4 : 2;
+             logger.LogInformation("SetLog: status2={s2}, status3={s3}, isDraw={d}", status2, status3, isDraw);
+             await soap.EntityEntryLog(status2, result);
+             await soap.EntityEntryLog(status3, 3);
+             await ctx.Response.WriteAsJsonAsync(new { success = true });
+         }
+         catch (Exception ex)
+         {
+             logger.LogError("SetLog error: {msg}", ex.Message);
+             ctx.Response.StatusCode = 400;
+             await ctx.Response.WriteAsJsonAsync(new { success = false, error = ex.Message });
+         }
+     }
+}

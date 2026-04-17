@@ -1,0 +1,216 @@
+﻿////////////////////////////////////////////////////////////
+// MAIN
+////////////////////////////////////////////////////////////
+var stageW = 1280;
+var stageH = 768;
+var contentW = 1024;
+var contentH = 576;
+
+var viewport = { isLandscape: true };
+var landscapeSize = { w: stageW, h: stageH, cW: contentW, cH: contentH };
+var portraitSize = { w: 768, h: 1024, cW: 576, cH: 900 };
+
+/*!
+ * START BUILD GAME - This is the function that runs build game
+ */
+function initMain() {
+    if (!$.browser.mobile || !isTablet) {
+        $('#canvasHolder').show();
+    }
+
+    initGameCanvas(stageW, stageH);
+    const urlParams = new URLSearchParams(window.location.search);
+
+    const errMessage = urlParams.get('e');
+    const tokenkey = urlParams.get('t');
+
+    if (errMessage !== undefined && errMessage !== '') {
+        var errorHtml = `<!DOCTYPE html>
+        <html lang="en">
+        <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>${errMessage}</title>
+            <!-- Bootstrap CSS -->
+            <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css" rel="stylesheet">
+        </head>
+        <body style="background-color: none !important;">
+            <div class="container">
+                <div class="row mt-5">
+                    <div class="col-md-6 offset-md-3">
+                        <div class="alert alert-danger">
+                            ${errMessage}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </body>
+        </html>`;
+
+        $('body').css('background', 'none');
+        $('body').html(errorHtml);
+
+    } else if (tokenkey !== undefined && tokenkey !== '') {
+        // 🔧 Token validation: compare URL token with stored token
+        const storedToken = localStorage.getItem('t');
+        if (storedToken && storedToken !== tokenkey) {
+            console.log('🔄 Token updated from platform');
+        }
+        localStorage.setItem('t', tokenkey);
+
+        $.ajax({
+            url: '/user/info?t=' + encodeURIComponent(tokenkey),
+            type: 'GET',
+            success: function (response) {
+                if (!response || !response.username) {
+                    console.error('Invalid response from /user/info:', response);
+                    window.location.replace('/login?t=' + tokenkey);
+                    return;
+                }
+
+                // 🔧 Check for active game that can be restored
+                const sessionGameID = localStorage.getItem('sessionGameID');
+                if (sessionGameID) {
+                    console.log('📋 Found active game session:', sessionGameID);
+
+                    // Try to restore game state
+                    $.ajax({
+                        url: '/game/restore?gameId=' + encodeURIComponent(sessionGameID),
+                        type: 'GET',
+                        success: function (restoreResult) {
+                            if (restoreResult && restoreResult.success && restoreResult.data) {
+                                console.log('✅ Game state restored, resuming game...');
+                                // Store restored data for game.js to use
+                                window.restoredGameState = restoreResult.data;
+                                buildGameCanvas(response);
+                                buildGameButton();
+                                goPage('game');
+                            } else {
+                                // No saved state, start fresh
+                                console.log('ℹ️ No saved game state found, starting fresh');
+                                buildGameCanvas(response);
+                                buildGameButton();
+                                goPage('main');
+                            }
+                            checkMobileOrientation();
+                            resizeCanvas();
+                        },
+                        error: function () {
+                            // Restore failed, start fresh
+                            console.log('ℹ️ Game restore failed, starting fresh');
+                            buildGameCanvas(response);
+                            buildGameButton();
+                            goPage('main');
+                            checkMobileOrientation();
+                            resizeCanvas();
+                        }
+                    });
+                } else {
+                    // No active game, normal flow
+                    buildGameCanvas(response);
+                    buildGameButton();
+                    goPage('main');
+                    checkMobileOrientation();
+                    resizeCanvas();
+                }
+            },
+            error: function (xhr, status, error) {
+                console.error('Failed to get user info:', status, error);
+                window.location.replace('/login?t=' + tokenkey);
+            }
+        });
+    }
+}
+
+var windowW = windowH = 0;
+var scalePercent = 0;
+var offset = { x: 0, y: 0, left: 0, top: 0 };
+
+/*!
+ * GAME RESIZE - This is the function that runs to resize and centralize the game
+ */
+function resizeGameFunc() {
+    setTimeout(function () {
+        $('.mobileRotate').css('left', checkContentWidth($('.mobileRotate')));
+        $('.mobileRotate').css('top', checkContentHeight($('.mobileRotate')));
+
+        windowW = window.innerWidth;
+        windowH = window.innerHeight;
+
+        scalePercent = windowW / contentW;
+        if ((contentH * scalePercent) > windowH) {
+            scalePercent = windowH / contentH;
+        }
+
+        scalePercent = scalePercent > 1 ? 1 : scalePercent;
+
+        if (windowW > stageW && windowH > stageH) {
+            if (windowW > stageW) {
+                scalePercent = windowW / stageW;
+                if ((stageH * scalePercent) > windowH) {
+                    scalePercent = windowH / stageH;
+                }
+            }
+        }
+
+        var newCanvasW = (stageW * scalePercent);
+        var newCanvasH = (stageH * scalePercent);
+
+        offset.left = 0;
+        offset.top = 0;
+
+        if (newCanvasW > windowW) {
+            offset.left = -((newCanvasW) - windowW);
+        } else {
+            offset.left = windowW - (newCanvasW);
+        }
+
+        if (newCanvasH > windowH) {
+            offset.top = -((newCanvasH) - windowH);
+        } else {
+            offset.top = windowH - (newCanvasH);
+        }
+
+        offset.x = 0;
+        offset.y = 0;
+
+        if (offset.left < 0) {
+            offset.x = Math.abs((offset.left / scalePercent) / 2);
+        }
+        if (offset.top < 0) {
+            offset.y = Math.abs((offset.top / scalePercent) / 2);
+        }
+
+        $('canvas').css('width', newCanvasW);
+        $('canvas').css('height', newCanvasH);
+
+        $('canvas').css('left', (offset.left / 2));
+        $('canvas').css('top', (offset.top / 2));
+
+        //room
+        if (typeof initSocket == 'function' && multiplayerSettings.enable) {
+            $('.resizeFont').each(function (index, element) {
+                $(this).css('font-size', Math.round(Number($(this).attr('data-fontsize')) * scalePercent));
+            });
+
+            $('#roomWrapper').css('width', newCanvasW);
+            $('#roomWrapper').css('height', newCanvasH);
+
+            $('#roomWrapper').css('left', (offset.left / 2));
+            $('#roomWrapper').css('top', (offset.top / 2));
+
+            $('#notificationHolder').css('width', newCanvasW);
+            $('#notificationHolder').css('height', newCanvasH);
+
+            $('#notificationHolder').css('left', (offset.left / 2));
+            $('#notificationHolder').css('top', (offset.top / 2));
+        }
+
+        $(window).scrollTop(0);
+
+        resizeCanvas();
+        if (typeof resizeScore == 'function') {
+            resizeScore();
+        }
+    }, 100);
+}

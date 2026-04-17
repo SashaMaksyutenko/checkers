@@ -1,0 +1,290 @@
+﻿using Microsoft.AspNetCore.SignalR;
+using CheckersGame.Services;
+using CheckersGame.Models;
+
+namespace CheckersGame.Hubs;
+
+public class CheckersHub : Hub
+{
+    private readonly GameService _game;
+    private readonly SoapService _soap;
+    private readonly IHubContext<CheckersHub> _hubContext;
+    private readonly IHttpContextAccessor _httpContextAccessor;
+
+    public CheckersHub(GameService game, SoapService soap, IHubContext<CheckersHub> hubContext, IHttpContextAccessor httpContextAccessor)
+    {
+        _game = game;
+        _soap = soap;
+        _hubContext = hubContext;
+        _httpContextAccessor = httpContextAccessor;
+    }
+
+    // ── joinGame ──────────────────────────────────────────────────────────────
+    public async Task JoinGame(PlayerInfo player)
+    {
+        if (string.IsNullOrEmpty(player.EntityId))
+        {
+            await Clients.Caller.SendAsync("nameTaken");
+            return;
+        }
+
+        player.Id = Context.ConnectionId;
+
+        // Cancel reconnect timer if player is returning
+        _game.CancelDisconnectTimer(player.EntityId);
+
+        // Reconnect to existing room
+        var existingRoom = _game.FindRoomByEntityId(player.EntityId);
+        if (existingRoom != null)
+        {
+            if (existingRoom.Player1.EntityId == player.EntityId)
+                existingRoom.Player1.Id = Context.ConnectionId;
+            else
+                existingRoom.Player2.Id = Context.ConnectionId;
+
+            await Groups.AddToGroupAsync(Context.ConnectionId, existingRoom.RoomName);
+            await Clients.Caller.SendAsync("joinedRoom", existingRoom.RoomName);
+
+            // Кожен отримує [p1, p2] — bEmployee визначається в game.js
+            // через порівняння players[0].playerName з textDisplay.player1
+            await Clients.Group(existingRoom.RoomName)
+                .SendAsync("startGamebySocket", new[] { existingRoom.Player1, existingRoom.Player2 });
+            return;
+        }
+
+        // Guard: already waiting or in room
+        if (_game.IsWaiting(player.EntityId) || _game.IsInRoom(player.EntityId))
+        {
+            await Clients.Caller.SendAsync("nameTaken");
+            return;
+        }
+
+        _game.AddWaitingPlayer(player);
+
+        var (p1, p2) = _game.TryMatchWaiting();
+        if (p1 != null && p2 != null)
+            await MatchPlayers(p1, p2);
+    }
+
+    // ── groupGame ─────────────────────────────────────────────────────────────
+    public async Task GroupGame(PlayerInfo player, string inviteRoom)
+    {
+        if (string.IsNullOrEmpty(player.EntityId)) return;
+
+        player.Id = Context.ConnectionId;
+        var groupName = inviteRoom.Split('?')[0];
+        player.InviteRoom = groupName;
+
+        if (!_game.IsInGroup(player.EntityId, groupName))
+            _game.AddGroupPlayer(player);
+
+        var members = _game.GetGroupPlayers(groupName);
+        if (members.Count >= 2)
+            await MatchPlayers(members[0], members[1]);
+        else
+            await Clients.Caller.SendAsync("waitingGroupMember",
+                new[] { new { entityId = 111, name = "Waiting for your invited friend" } });
+    }
+
+    // ── move events ───────────────────────────────────────────────────────────
+    public async Task Move(object moveData)
+    {
+        var room = _game.FindRoomByConnectionId(Context.ConnectionId);
+        if (room == null) return;
+        await Clients.Client(room.Player1.Id).SendAsync("opponentMove", moveData);
+        await Clients.Client(room.Player2.Id).SendAsync("opponentMove", moveData);
+    }
+
+    public async Task MoveClick(object moveData)
+    {
+        var room = _game.FindRoomByConnectionId(Context.ConnectionId);
+        if (room == null) return;
+        await Clients.OthersInGroup(room.RoomName).SendAsync("opponentMove_click", moveData);
+    }
+
+    // ── other events ──────────────────────────────────────────────────────────
+    public async Task SendEmoji(string emojiName)
+    {
+        var room = _game.FindRoomByConnectionId(Context.ConnectionId);
+        if (room == null) return;
+        await Clients.Client(room.Player1.Id).SendAsync("sendEmoji", emojiName);
+        await Clients.Client(room.Player2.Id).SendAsync("sendEmoji", emojiName);
+    }
+
+    public async Task Updatetimer(object timer)
+    {
+        var room = _game.FindRoomByConnectionId(Context.ConnectionId);
+        if (room == null) return;
+        await Clients.Client(room.Player1.Id).SendAsync("updatetimer", timer);
+        await Clients.Client(room.Player2.Id).SendAsync("updatetimer", timer);
+    }
+
+    public async Task ActiveStatus(bool status)
+    {
+        var room = _game.FindRoomByConnectionId(Context.ConnectionId);
+        if (room == null) return;
+        await Clients.OthersInGroup(room.RoomName).SendAsync("active_status", status);
+    }
+
+    public async Task Giveup(int playerName)
+    {
+        var room = _game.FindRoomByConnectionId(Context.ConnectionId);
+        if (room == null) return;
+        await Clients.Group(room.RoomName).SendAsync("giveup", playerName);
+    }
+
+    public async Task Toggleuser(object status)
+    {
+        var room = _game.FindRoomByConnectionId(Context.ConnectionId);
+        if (room == null) return;
+        await Clients.Client(room.Player1.Id).SendAsync("toggleuser", status);
+        await Clients.Client(room.Player2.Id).SendAsync("toggleuser", status);
+    }
+
+    public async Task DisconnectGame()
+    {
+        _game.RemoveWaitingByConnectionId(Context.ConnectionId);
+        _game.RemoveGroupByConnectionId(Context.ConnectionId);
+
+        var room = _game.FindRoomByConnectionId(Context.ConnectionId);
+        if (room == null) return;
+        await Clients.OthersInGroup(room.RoomName).SendAsync("playerDisconnected", room.RoomName);
+        _game.RemoveRoom(room.RoomName);
+    }
+
+    // ── OnDisconnectedAsync ───────────────────────────────────────────────────
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        try
+        {
+            _game.RemoveWaitingByConnectionId(Context.ConnectionId);
+            _game.RemoveGroupByConnectionId(Context.ConnectionId);
+
+            var room = _game.FindRoomByConnectionId(Context.ConnectionId);
+            if (room == null)
+            {
+                await base.OnDisconnectedAsync(exception);
+                return;
+            }
+
+            var disconnected = room.Player1.Id == Context.ConnectionId
+                ? room.Player1 : room.Player2;
+
+            var entityId = disconnected.EntityId;
+
+            if (string.IsNullOrEmpty(entityId))
+            {
+                _game.RemoveRoom(room.RoomName);
+                await base.OnDisconnectedAsync(exception);
+                return;
+            }
+
+            await Clients.OthersInGroup(room.RoomName)
+                .SendAsync("opponentDisconnected", new { entityId });
+
+            _game.StartDisconnectTimer(entityId, async () =>
+            {
+                try
+                {
+                    var r = _game.FindRoomByEntityId(entityId);
+                    if (r == null) return;
+
+                    // FIX #7: Enhanced bot disconnect handling with proper logging
+                    if (r.Player1.IsBot == 1 || r.Player2.IsBot == 1)
+                    {
+                        var botPlayer = r.Player1.IsBot == 1 ? r.Player1 : r.Player2;
+                        var humanPlayer = r.Player1.IsBot == 1 ? r.Player2 : r.Player1;
+
+                        Console.WriteLine($"Bot win detected: Bot={botPlayer.EntityId}, Human={humanPlayer.EntityId}, Room={r.RoomName}");
+
+                        // Log bot as winner and human as loser
+                        await _soap.EntityEntryLog(botPlayer.TokenId, 2);    // 2 = bot wins
+                        await _soap.EntityEntryLog(humanPlayer.TokenId, 3);  // 3 = human loses
+
+                        // Update entry with bot winner
+                        await _soap.EntityEntryUpdate(
+                            botPlayer.TokenId, humanPlayer.TokenId,
+                            r.Player1.GamesEntryID, botPlayer.EntityId);
+
+                        Console.WriteLine($"Bot win logged successfully");
+                    }
+
+                    await _hubContext.Clients.Group(r.RoomName)
+                        .SendAsync("playerDisconnected", r.RoomName);
+
+                    _game.RemoveRoom(r.RoomName);
+                }
+                catch (Exception ex)
+                {
+                    var logger = _hubContext.Clients as IHubContext<CheckersHub>;
+                    Console.WriteLine($"DisconnectTimer error: {ex.Message}");
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"OnDisconnectedAsync error: {ex.Message}");
+        }
+
+        await base.OnDisconnectedAsync(exception);
+    }
+
+        // ── Private helpers ───────────────────────────────────────────────────────
+        private async Task MatchPlayers(PlayerInfo p1, PlayerInfo p2)
+        {
+            var roomName = _game.GenerateRoomName();
+
+            // 🔧 Генерувати унікальний gameID для цієї гри (не hardcoded 2)
+            var sessionGameID = Guid.NewGuid().ToString("N").Substring(0, 12);
+
+            try
+            {
+                // ── Localhost bypass — skip SOAP EntityEntryUpdate ──
+                var host = Context.GetHttpContext()?.Request.Host.Host ?? "";
+                bool isLocal = host == "localhost" || host == "127.0.0.1";
+
+                if (isLocal)
+                {
+                    p1.GamesEntryID = p2.GamesEntryID = 999999;
+                    p1.PrizeUSD = p2.PrizeUSD = 0;
+                }
+                else
+                {
+                    var entry = await _soap.EntityEntryUpdate(p1.TokenId, p2.TokenId, 0);
+                    if (entry == null)
+                    {
+                        Console.WriteLine($"MatchPlayers: EntityEntryUpdate returned null for {p1.TokenId} vs {p2.TokenId}");
+                        return;
+                    }
+
+                    p1.GamesEntryID = p2.GamesEntryID = entry.GamesEntryID;
+                    p1.PrizeUSD = p2.PrizeUSD = entry.PrizeUSD;
+                }
+
+                // 🔧 Встановити унікальний gameID для обох гравців
+                p1.GameID = int.Parse(sessionGameID.Substring(0, 8)) % 900000 + 100000;
+                p2.GameID = p1.GameID;
+
+                var room = new GameRoom { RoomName = roomName, Player1 = p1, Player2 = p2 };
+                _game.AddRoom(room);
+
+                await Groups.AddToGroupAsync(p1.Id, roomName);
+                await Groups.AddToGroupAsync(p2.Id, roomName);
+
+                await Clients.Client(p1.Id).SendAsync("joinedRoom", roomName);
+                await Clients.Client(p2.Id).SendAsync("joinedRoom", roomName);
+
+                // 🔧 Передавати RoomName у startGamebySocket event'і
+                // Обидва отримують {players: [p1, p2], roomName: "Room-123"}
+                // game.js визначає bEmployee через: players[0].playerName != textDisplay.player1
+                // p1 бачить своє ім'я на players[0] → bEmployee = false (ходить при gameData.player == 0)
+                // p2 бачить чуже ім'я на players[0] → bEmployee = true  (ходить при gameData.player == 1)
+                await Clients.Group(roomName)
+                    .SendAsync("startGamebySocket", new { players = new[] { p1, p2 }, roomName = roomName });
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"MatchPlayers error: {ex.Message}");
+            }
+        }
+    }

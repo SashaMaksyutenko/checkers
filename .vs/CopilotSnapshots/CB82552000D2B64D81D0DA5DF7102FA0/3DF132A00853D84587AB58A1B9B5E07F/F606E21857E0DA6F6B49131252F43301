@@ -1,0 +1,125 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkers - Loading...</title>
+  <style>
+    body {
+      background: #1a1a1a;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: #fff;
+    }
+    .loader { text-align: center; }
+    .loader p { margin-top: 16px; color: #aaa; font-size: 14px; }
+    .spinner {
+      width: 48px; height: 48px;
+      border: 5px solid #333;
+      border-top-color: #f0a500;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+  <div class="loader">
+    <div class="spinner"></div>
+    <p id="status">Authenticating...</p>
+  </div>
+
+  <script>
+    const GAME_URL = 'https://beta7.player1.win/games/2/checkers';
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+
+    function redirectError(message) {
+      if (isLocal) {
+        document.getElementById('status').textContent = 'ERROR: ' + message + ' (localhost — redirect skipped)';
+        return;
+      }
+      var form = document.createElement('form');
+      form.method = 'GET';
+      form.action = GAME_URL;
+      var input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'e';
+      input.value = message;
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+    }
+
+function redirectSuccess(token) {
+  var inviteRoom = new URLSearchParams(window.location.search).get('invite_room');
+  var url = '/game?t=' + encodeURIComponent(token);
+  if (inviteRoom) url += '&invite_room=' + encodeURIComponent(inviteRoom);
+  window.location.href = url;
+}
+
+(function () {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var token = params.get('t');
+    if (!token) {
+          redirectError('Token not found');
+          return;
+        }
+
+        // 🔧 Видаляємо дужки з токена
+        token = token.replace(/[{}]/g, '');
+
+        localStorage.setItem('t', token);
+        document.getElementById('status').textContent = 'Validating token...';
+
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', '/login');
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.timeout = 10000;
+        xhr.onload = function () {
+          try {
+            var data = JSON.parse(xhr.responseText);
+            if (xhr.status === 200) {
+              document.getElementById('status').textContent = 'Success! Loading game...';
+              redirectSuccess(token);
+            } else {
+              if (isLocal) {
+                document.getElementById('status').textContent = 'localhost: SOAP error ignored, loading game...';
+                setTimeout(function () { redirectSuccess(token); }, 1000);
+              } else {
+                redirectError(data.error || 'Invalid credentials');
+              }
+            }
+          } catch (e) {
+            if (isLocal) {
+              redirectSuccess(token);
+            } else {
+              redirectError('Server error');
+            }
+          }
+        };
+        xhr.onerror = function () {
+          if (isLocal) redirectSuccess(token);
+          else redirectError('Connection error');
+        };
+        xhr.ontimeout = function () {
+          if (isLocal) redirectSuccess(token);
+          else redirectError('Request timeout');
+        };
+
+        xhr.send(JSON.stringify({ t: token, gameID: 2 }));
+
+      } catch (err) {
+        console.error('Login error:', err);
+        if (isLocal) redirectSuccess(token);
+        else redirectError('An error occurred');
+      }
+    })();
+  </script>
+</body>
+</html>
