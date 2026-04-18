@@ -1,4 +1,3 @@
-
 //signalradapte.js////
 (function () {
     let signalRReady = false;
@@ -36,7 +35,7 @@
             'updatetimer', 'giveup', 'toggleuser',
             'playerDisconnected', 'opponentDisconnected',
             'active_status', 'sendEmoji', 'nameTaken', 'waitingGroupMember',
-            'gameExpired'
+            'gameExpired', 'bothPlayersReady'
         ];
 
         function buildConnection() {
@@ -70,6 +69,7 @@
                 connection.onreconnecting(function(error) {
                     console.warn('⚠️ SignalR reconnecting...', error && error.message || '');
                     connected = false;
+                    window._signalrNeedsReload = true;
                     trigger('reconnecting', { reason: error && error.message || 'Connection lost' });
                 });
 
@@ -77,6 +77,14 @@
                     console.log('✅ SignalR reconnected, id:', connectionId);
                     connected = true;
                     stopRetry();
+                    // Auto-reload page after pool restart - guarantees clean game state
+                    var gameEnded = false;
+                    try { gameEnded = sessionStorage.getItem('gameEnded') === '1'; } catch(e) {}
+                    if (window._signalrNeedsReload && !gameEnded) {
+                        console.log('🔄 Auto-reloading page after pool restart...');
+                        location.reload();
+                        return;
+                    }
                     trigger('reconnected');
                     trigger('connect');
                     flushQueue();
@@ -88,6 +96,7 @@
                     connected = false;
                     connection = null;
                     _isBuilding = false;
+                    window._signalrNeedsReload = true;
                     trigger('disconnect', { permanent: false });
                     startRetry();
                 });
@@ -98,6 +107,14 @@
                         _isBuilding = false;
                         stopRetry();
                         console.log('✅ SignalR connected');
+                        // Auto-reload if we were disconnected before (pool restart)
+                        var gameEnded = false;
+                        try { gameEnded = sessionStorage.getItem('gameEnded') === '1'; } catch(e) {}
+                        if (window._signalrNeedsReload && !gameEnded) {
+                            console.log('🔄 Auto-reloading page after reconnect...');
+                            location.reload();
+                            return;
+                        }
                         trigger('connect');
                         flushQueue();
                     })
@@ -228,4 +245,3 @@
         };
     };
 })();
-

@@ -24,22 +24,19 @@ public class CheckersHub : Hub
             return;
         }
 
-        // 🔧 FIX: Always set ConnectionId from actual SignalR context
-        // Client sends ConnectionId='' — server fills it correctly
         player.Id = Context.ConnectionId;
         player.ConnectionId = Context.ConnectionId;
 
-        _logger.LogInformation("🎮 JoinGame: {name}({eid}) connId={cid}",
+        _logger.LogInformation("\U0001f3ae JoinGame: {name}({eid}) connId={cid}",
             player.PlayerName, player.EntityId, Context.ConnectionId);
 
-        // Cancel any pending disconnect timer
         _game.CancelDisconnectTimer(player.EntityId);
 
         // ── Reconnect to existing room ─────────────────────────────────────
         var existingRoom = _game.FindRoomByEntityId(player.EntityId);
         if (existingRoom != null)
         {
-            _logger.LogInformation("♻️ RECONNECT: room {room} for {eid}",
+            _logger.LogInformation("\u267b\ufe0f RECONNECT: room {room} for {eid}",
                 existingRoom.RoomName, player.EntityId);
 
             if (existingRoom.Player1.EntityId == player.EntityId)
@@ -58,7 +55,7 @@ public class CheckersHub : Hub
 
             var state = _game.GetLatestGameState(existingRoom.RoomName);
 
-            await Clients.Caller.SendAsync("resumeGame", new
+            var resumePayload = new
             {
                 players = new[] { existingRoom.Player1, existingRoom.Player2 },
                 roomName = existingRoom.RoomName,
@@ -67,12 +64,49 @@ public class CheckersHub : Hub
                 player1Score = state?.Player1Score ?? 0,
                 player2Score = state?.Player2Score ?? 0,
                 lastMoveTime = state?.LastMoveTime ?? DateTime.UtcNow.ToString("O")
-            });
+            };
 
-            await Clients.OthersInGroup(existingRoom.RoomName)
-                .SendAsync("opponentReconnected", new { entityId = player.EntityId });
+            await Clients.Caller.SendAsync("resumeGame", resumePayload);
 
-            _logger.LogInformation("📦 resumeGame sent for {room}", existingRoom.RoomName);
+            bool p1Connected = !string.IsNullOrEmpty(existingRoom.Player1.ConnectionId);
+            bool p2Connected = !string.IsNullOrEmpty(existingRoom.Player2.ConnectionId);
+
+            if (p1Connected && p2Connected)
+            {
+                _logger.LogInformation("\u2705 Both players reconnected in {room} \u2014 scheduling bothPlayersReady", existingRoom.RoomName);
+                var capturedRoom = existingRoom;
+                var capturedState = state;
+                // FIX: Get IHubContext from DI BEFORE the delay
+                // Hub instance is disposed after JoinGame returns, so Clients is dead inside Task.Delay
+                var hubContext = Context.GetHttpContext()!.RequestServices
+                    .GetRequiredService<IHubContext<CheckersHub>>();
+                _ = Task.Delay(1200).ContinueWith(async _ =>
+                {
+                    try
+                    {
+                        var freshState = _game.GetLatestGameState(capturedRoom.RoomName);
+                        await hubContext.Clients.Group(capturedRoom.RoomName).SendAsync("bothPlayersReady", new
+                        {
+                            players = new[] { capturedRoom.Player1, capturedRoom.Player2 },
+                            roomName = capturedRoom.RoomName,
+                            boardState = freshState?.BoardState ?? capturedState?.BoardState ?? "",
+                            currentPlayer = freshState?.CurrentPlayer ?? capturedState?.CurrentPlayer ?? 0,
+                            player1Score = freshState?.Player1Score ?? capturedState?.Player1Score ?? 0,
+                            player2Score = freshState?.Player2Score ?? capturedState?.Player2Score ?? 0,
+                            lastMoveTime = freshState?.LastMoveTime ?? capturedState?.LastMoveTime ?? DateTime.UtcNow.ToString("O")
+                        });
+                        _logger.LogInformation("\U0001f4e1 bothPlayersReady sent to room {room}", capturedRoom.RoomName);
+                    }
+                    catch (Exception ex) { _logger.LogError("bothPlayersReady error: {msg}", ex.Message); }
+                });
+            }
+            else
+            {
+                await Clients.OthersInGroup(existingRoom.RoomName)
+                    .SendAsync("opponentReconnected", new { entityId = player.EntityId });
+            }
+
+            _logger.LogInformation("\U0001f4e6 resumeGame sent for {room}", existingRoom.RoomName);
             return;
         }
 
@@ -83,20 +117,15 @@ public class CheckersHub : Hub
             return;
         }
 
-        // 🔧 FIX: After pool restart, IsExpired might be set BUT the room is gone.
-        // In this case, just clear expired and let player enter matchmaking normally.
-        // DO NOT send gameExpired — that's only for when opponent WON while they were away.
-        // After pool restart, no one won — just restart.
         if (_game.IsExpired(player.EntityId))
         {
-            _logger.LogInformation("⚠️ IsExpired for {eid} — clearing, letting player rejoin", player.EntityId);
+            _logger.LogInformation("\u26a0\ufe0f IsExpired for {eid} \u2014 clearing, letting player rejoin", player.EntityId);
             _game.ClearExpired(player.EntityId);
-            // Fall through to matchmaking — don't return gameExpired
         }
 
         // ── Add to matchmaking queue ───────────────────────────────────────
         _game.AddWaitingPlayer(player);
-        _logger.LogInformation("⏳ WAITING: {eid}", player.EntityId);
+        _logger.LogInformation("\u23f3 WAITING: {eid}", player.EntityId);
 
         var (p1, p2) = _game.TryMatchWaiting();
         if (p1 != null && p2 != null)
@@ -125,7 +154,7 @@ public class CheckersHub : Hub
         var room = _game.GetRoom(roomName);
         if (room == null) return;
         _game.UpsertGameState(roomName, boardState, currentPlayer, p1Score, p2Score);
-        _logger.LogInformation("💾 State saved: {room}", roomName);
+        _logger.LogInformation("\U0001f4be State saved: {room}", roomName);
     }
 
     public async Task Move(object moveData)
@@ -189,7 +218,7 @@ public class CheckersHub : Hub
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        _logger.LogInformation("❌ Disconnected: {cid}", Context.ConnectionId);
+        _logger.LogInformation("\u274c Disconnected: {cid}", Context.ConnectionId);
 
         _game.RemoveWaitingByConnectionId(Context.ConnectionId);
         _game.RemoveGroupByConnectionId(Context.ConnectionId);
@@ -207,7 +236,19 @@ public class CheckersHub : Hub
         var disconnectedConnId = Context.ConnectionId;
         var capturedRoomName = room.RoomName;
 
-        _logger.LogInformation("⚠️ Player {eid} left room {room}", entityId, capturedRoomName);
+        _logger.LogInformation("\u26a0\ufe0f Player {eid} left room {room}", entityId, capturedRoomName);
+
+        // Clear ConnectionId so bothPlayersReady check correctly detects disconnected
+        if (room.Player1.EntityId == entityId)
+        {
+            room.Player1.ConnectionId = "";
+            room.Player1.Id = "";
+        }
+        else
+        {
+            room.Player2.ConnectionId = "";
+            room.Player2.Id = "";
+        }
 
         if (string.IsNullOrEmpty(entityId))
         {
@@ -216,7 +257,10 @@ public class CheckersHub : Hub
             return;
         }
 
-        // 60s grace period — player can reconnect invisibly
+        // Get IHubContext for use in timer callback (hub will be disposed by then)
+        var hubContext = Context.GetHttpContext()!.RequestServices
+            .GetRequiredService<IHubContext<CheckersHub>>();
+
         _game.StartDisconnectTimer(entityId, 60_000, async () =>
         {
             var r = _game.FindRoomByEntityId(entityId);
@@ -227,16 +271,15 @@ public class CheckersHub : Hub
             }
 
             var rp = r.Player1.EntityId == entityId ? r.Player1 : r.Player2;
-            if (rp.ConnectionId != disconnectedConnId && rp.Id != disconnectedConnId)
+            if (!string.IsNullOrEmpty(rp.ConnectionId))
             {
-                _logger.LogInformation("♻️ Player {eid} already reconnected — no action", entityId);
+                _logger.LogInformation("\u267b\ufe0f Player {eid} already reconnected \u2014 no action", entityId);
                 return;
             }
 
-            _logger.LogInformation("⏱️ Player {eid} timeout — ending room {room}", entityId, capturedRoomName);
-            // 🔧 Mark expired so if they reconnect LATER (after timeout) they see result
+            _logger.LogInformation("\u23f1\ufe0f Player {eid} timeout \u2014 ending room {room}", entityId, capturedRoomName);
             _game.MarkExpired(entityId);
-            await Clients.OthersInGroup(capturedRoomName)
+            await hubContext.Clients.Group(capturedRoomName)
                 .SendAsync("playerDisconnected", capturedRoomName);
             _game.TryAtomicRemoveRoom(capturedRoomName);
         });
@@ -247,7 +290,7 @@ public class CheckersHub : Hub
     private async Task MatchPlayers(PlayerInfo p1, PlayerInfo p2)
     {
         var roomName = _game.GenerateRoomName();
-        _logger.LogInformation("⚡ MATCH: {p1} ↔ {p2}", p1.PlayerName, p2.PlayerName);
+        _logger.LogInformation("\u26a1 MATCH: {p1} \u2194 {p2}", p1.PlayerName, p2.PlayerName);
 
         try
         {
@@ -266,8 +309,7 @@ public class CheckersHub : Hub
                 var entry = await soap.EntityEntryUpdate(p1.TokenId, p2.TokenId, 0);
                 if (entry == null)
                 {
-                    _logger.LogWarning("MatchPlayers: SOAP returned null — game may already be registered");
-                    // 🔧 FIX: Don't leave players stranded — notify them
+                    _logger.LogWarning("MatchPlayers: SOAP returned null");
                     var p1Cid = string.IsNullOrEmpty(p1.ConnectionId) ? p1.Id : p1.ConnectionId;
                     var p2Cid = string.IsNullOrEmpty(p2.ConnectionId) ? p2.Id : p2.ConnectionId;
                     await Clients.Client(p1Cid).SendAsync("nameTaken");
@@ -294,7 +336,7 @@ public class CheckersHub : Hub
 
             await Clients.Group(roomName).SendAsync("startGamebySocket", new[] { p1, p2 });
 
-            _logger.LogInformation("🎮 ROOM CREATED: {room} ({p1} vs {p2})",
+            _logger.LogInformation("\U0001f3ae ROOM CREATED: {room} ({p1} vs {p2})",
                 roomName, p1.PlayerName, p2.PlayerName);
         }
         catch (Exception ex)
@@ -303,4 +345,3 @@ public class CheckersHub : Hub
         }
     }
 }
-

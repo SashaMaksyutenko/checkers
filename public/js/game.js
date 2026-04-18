@@ -1,4 +1,3 @@
-
 // ////////////////////////////////////////////////////////////
 // // GAME v1.7
 // ////////////////////////////////////////////////////////////
@@ -97,7 +96,7 @@ var textDisplay = {
 					share:'SHARE YOUR SCORE:',
 					resultTitle:'GAME OVER',
 					resultDesc:'SCORE : [NUMBER] TILES',
-
+					
 					bEmployee: false,
 					room: '',
 					firstGame: 'yes',
@@ -199,7 +198,7 @@ function buildGameButton(){
 			}
 		}
 	});
-
+	
 	$(window).blur(function() {
 		if(!buttonSoundOn.visible){
 			toggleSoundInMute(true);
@@ -304,21 +303,21 @@ function buildGameButton(){
 		playSound('soundButton');
 		goPage('game');
 	});
-
+	
 	itemExit.addEventListener("click", function(evt) {
 	});
-
+	
 	buttonContinue.cursor = "pointer";
 	buttonContinue.addEventListener("click", function(evt) {
 		playSound('soundButton');
 		window.location.href = 'https://beta7.player1.win/games/2/checkers?rb=1';
 	});
-
+	
 	buttonFacebook.cursor = "pointer";
 	buttonFacebook.addEventListener("click", function(evt) {
 		share('facebook');
 	});
-
+	
 	buttonTiktok.cursor = "pointer";
 	buttonTiktok.addEventListener("click", function(evt) {
 		share('tiktok');
@@ -328,12 +327,12 @@ function buildGameButton(){
 	buttonWhatsapp.addEventListener("click", function(evt) {
 		share('whatsapp');
 	});
-
+	
 	buttonSoundOff.cursor = "pointer";
 	buttonSoundOff.addEventListener("click", function(evt) {
 		toggleSoundMute(true);
 	});
-
+	
 	buttonSoundOn.cursor = "pointer";
 	buttonSoundOn.addEventListener("click", function(evt) {
 		toggleSoundMute(false);
@@ -345,36 +344,36 @@ function buildGameButton(){
 			toggleMusicMute(true);
 		});
 	}
-
+	
 	if (typeof buttonMusicOn != "undefined") {
 		buttonMusicOn.cursor = "pointer";
 		buttonMusicOn.addEventListener("click", function(evt) {
 			toggleMusicMute(false);
 		});
 	}
-
+	
 	buttonFullscreen.cursor = "pointer";
 	buttonFullscreen.addEventListener("click", function(evt) {
 		toggleFullScreen();
 	});
-
+	
 	buttonExit.cursor = "pointer";
 	buttonExit.addEventListener("click", function(evt) {
 		togglePop(true);
 		toggleOption();
 	});
-
+	
 	buttonSettings.cursor = "pointer";
 	buttonSettings.addEventListener("click", function(evt) {
 		toggleOption();
 	});
-
+	
 	buttonConfirm.cursor = "pointer";
 	buttonConfirm.addEventListener("click", function(evt) {
 		playSound('soundButton');
 		togglePop(false);
 		stopAudio();
-
+		
 		if (socket != null) {
 			if (textDisplay.bEmployee == false) socket.emit('giveup', 0);
 			else socket.emit('giveup', 1);
@@ -383,7 +382,7 @@ function buildGameButton(){
 			endGame();
 		}
 	});
-
+	
 	buttonCancel.cursor = "pointer";
 	buttonCancel.addEventListener("click", function(evt) {
 		playSound('soundButton');
@@ -467,7 +466,7 @@ function restoreGameState(gameState) {
 		console.warn('⚠️ restoreGameState called with null/undefined');
 		return;
 	}
-
+	
 	console.log('📊 Restoring game state:', gameState);
 	stateRestoreInProgress = true;
 
@@ -491,7 +490,7 @@ function restoreGameState(gameState) {
 				console.error('❌ Error parsing board state:', e);
 			}
 		}
-
+		
 		if (gameState.Player1Score !== undefined) {
 			textDisplay.player1Count = gameState.Player1Score;
 		}
@@ -501,14 +500,14 @@ function restoreGameState(gameState) {
 		if (gameState.CurrentPlayer !== undefined) {
 			gameData.player = gameState.CurrentPlayer;
 		}
-
+		
 		displayPlayerScore();
 		displayPlayerTurn();
-
+		
 		if (typeof stage !== 'undefined' && stage) {
 			stage.update();
 		}
-
+		
 		console.log('✅ Game state restored successfully');
 	} catch (e) {
 		console.error('❌ Error restoring game state:', e);
@@ -519,22 +518,20 @@ function restoreGameState(gameState) {
 
 function saveCurrentGameState() {
 	if (stateRestoreInProgress || !currentRoomName || gameData.complete || gameData.ai) return;
-
+	
 	const now = Date.now();
 	if (now - lastSaveTime < STATE_SAVE_INTERVAL) return;
 	lastSaveTime = now;
-
+	
 	try {
-		const boardState = JSON.stringify({
-			currentTurn: gameData.player,
-			player1Score: textDisplay.player1Count || 0,
-			player2Score: textDisplay.player2Count || 0,
-			timestamp: Date.now()
-		});
-
-		const p1Score = textDisplay.player1Count || 0;
-		const p2Score = textDisplay.player2Count || 0;
-
+		if (!gameData.piece || gameData.piece.length === 0) return;
+		const boardState = JSON.stringify(
+			gameData.piece.map(function(p) { return {nx:p.nx, ny:p.ny, color:p.color, type:p.type}; })
+		);
+		
+		const p1Score = playerData.score || 0;
+		const p2Score = playerData.opponentScore || 0;
+		
 		if (socket && socket.emit) {
 			socket.emit('saveState', {
 				roomName: currentRoomName,
@@ -543,7 +540,7 @@ function saveCurrentGameState() {
 				p1Score: p1Score,
 				p2Score: p2Score
 			});
-
+			
 			console.log(`💾 State saved: p1=${p1Score}, p2=${p2Score}`);
 		}
 	} catch (e) {
@@ -553,14 +550,14 @@ function saveCurrentGameState() {
 
 function startAutoSaveInterval() {
 	if (window.autoSaveInterval) clearInterval(window.autoSaveInterval);
-
+	
 	window.autoSaveInterval = setInterval(() => {
 		if (textDisplay.isOnline && currentRoomName && !stateRestoreInProgress && 
 			!gameData.complete && !gameData.ai) {
 			saveCurrentGameState();
 		}
 	}, STATE_SAVE_INTERVAL);
-
+	
 	console.log('▶️ Auto-save interval started');
 }
 
@@ -569,7 +566,7 @@ function stopAutoSaveInterval() {
 		clearInterval(window.autoSaveInterval);
 		window.autoSaveInterval = null;
 	}
-
+	
 	console.log('⏹️ Auto-save interval stopped');
 }
 
@@ -728,7 +725,7 @@ function toggleGameIconSide(){
 function displayPlayerIcon(){
 	for(var n=0; n<2; n++){
 		$.players['playerIconContainer'+ n].removeAllChildren();
-
+		
 		var iconID = 'icon'+gameData.icon;
 		var iconID = 'icons'+gameData.icon;
 		var _speed = 1;
@@ -741,13 +738,13 @@ function displayPlayerIcon(){
 							black:{frames: [2], speed:_speed},
 							blackking:{frames: [3], speed:_speed}
 						};
-
+							
 		iconsData = new createjs.SpriteSheet({
 			"images": [loader.getResult(iconID)],
 			"frames": _frame,
 			"animations": _animations
 		});
-
+		
 		$.players['playerIcon'+ n] = new createjs.Sprite(iconsData, gameData.icons[n]);
 
 		$.players['playerIconShadow'+ n] = new createjs.Bitmap(loader.getResult('icon'+gameData.icon+'shadow'));
@@ -774,7 +771,7 @@ function displayPlayerIcon(){
 
 			const flagWidth = 36; // Set your desired width here
 			const flagHeight = 27; // Set your desired height here
-
+		
 			flagImg.onload = function(container) {
 				// This function will be called when the image is loaded
 				return function() {
@@ -783,7 +780,7 @@ function displayPlayerIcon(){
 					// Set static width and height of the bitmap
 					bitmap.scaleX = flagWidth / bitmap.image.width;
 					bitmap.scaleY = flagHeight / bitmap.image.height;
-
+		
 					// Center the bitmap within the container
 					bitmap.regX = bitmap.image.width / 2;
 					bitmap.regY = 80;
@@ -1008,7 +1005,7 @@ function getCountryFromIP(n) {
 		"Zambia": "ZA",
 		"Zimbabwe": "ZI",
 	  };
-
+	  
 	let selectedCountryName = ''
 	if (parseInt(n) == 0) {
 		if (Player1.CountryName != '') {
@@ -1025,7 +1022,7 @@ function getCountryFromIP(n) {
 			}
 		}
 	}
-
+	
 	if (selectedCountryName != undefined && selectedCountryName != '')
 		return selectedCountryName;
 	else return '';
@@ -1073,7 +1070,7 @@ function togglePop(con){
 var curPage=''
 function goPage(page){
 	curPage=page;
-
+	
 	$('#roomWrapper').hide();
 	$('#roomWrapper .innerContent').hide();
 	gameLogsTxt.visible = false;
@@ -1085,7 +1082,7 @@ function goPage(page){
 	playersContainer.visible = false;
 	gameContainer.visible = false;
 	resultContainer.visible = false;
-
+	
 	var targetContainer = null;
 	switch(page){
 		case 'main':
@@ -1101,7 +1098,7 @@ function goPage(page){
 			$('#roomWrapper .fontNameError').html('');
 			$('#enterName').show();
 		break;
-
+			
 		case 'room':
 			targetContainer = roomContainer;
 			$('#roomWrapper').show();
@@ -1163,21 +1160,23 @@ function goPage(page){
 				$.players['player'+ 1].text = textDisplay.computer;
 			}
 			break;
-
+		
 		case 'game':
 			targetContainer = gameContainer;
-			if (gameData.ai) {
+			if (isGameResuming) {
+				// Skip startGame during resume — resumeGame handler builds the board
+			} else if (gameData.ai) {
 			}
 			else {
 				startGame();
 			}
 			break;
-
+		
 		case 'result':
 			targetContainer = resultContainer;
 			stopGame();
 			togglePop(false);
-
+			
 			playSound('soundResult');
 
 			var winner = '';
@@ -1232,13 +1231,13 @@ function goPage(page){
 						winStatus = 'win'
 					}
 				}
-
+	
 				if (winStatus == 'win') {
 					textTitle = "You won!!!!";
 					textMessage = "Congratulations, you won:"
 					resultPriceTxt.text = "$" + Player1.prizeUSD;
 					resultTitleTxt.font = "60px bpreplaybold";
-
+	
 					if (textDisplay.winEffect == 'yes')
 					{
 						textDisplay.winEffect = 'no';
@@ -1259,7 +1258,7 @@ function goPage(page){
 					buttonWhatsapp.visible = false;
 					resultPriceTxt.visible = false;
 				}
-
+	
 				if (boardSettings.isSubmitResult == true)
 					saveGame(playerData.score, playerData.opponentScore, winner, winStatus);
 				else
@@ -1277,19 +1276,19 @@ function goPage(page){
 				buttonWhatsapp.visible = false;
 				resultPriceTxt.visible = false;
 			}
-
+			
 
 			resultTitleTxt.text = textTitle;
 			resultDescTxt.text = textMessage;
-
+			
 			break;
 
 		case 'result_no':
 				stopGame();
-
+				
 				var winner = '';
 				var winStatus = 'win';
-
+	
 				if (textDisplay.giveup == 0) {
 					winner = Player2.entityId;
 				} else if (textDisplay.giveup == 1) {
@@ -1304,18 +1303,18 @@ function goPage(page){
 						winner = '';
 					}
 				}
-
+	
 				saveGame(playerData.score, playerData.opponentScore, winner, winStatus);
-
+	
 				break;
 	}
-
+	
 	if(targetContainer != null){
 		targetContainer.visible = true;
 		targetContainer.alpha = 0;
 		TweenMax.to(targetContainer, .5, {alpha:1, overwrite:true});
 	}
-
+	
 	resizeCanvas();
 }
 
@@ -1357,12 +1356,12 @@ function createSocket() {
 
 			Player1 = { username:p0name, PlayerName:p0name, TokenId:p0.TokenId||p0.tokenId||'', entityId:p0.EntityId||p0.entityId||'', EntityId:p0.EntityId||p0.entityId||'', CountryName:p0.CountryName||p0.countryName||'', betUsd:p0.BetUsd||p0.betUsd||0, Status:p0.Status||p0.status||'0', gameID:p0.GameID||p0.gameID||2, games_entryID:p0.GamesEntryID||p0.gamesEntryID||p0.games_entryID||0, GamesEntryID:p0.GamesEntryID||p0.gamesEntryID||p0.games_entryID||0, prizeUSD:p0.PrizeUSD||p0.prizeUSD||0, isBot:p0.IsBot||p0.isBot||0 };
 			Player2 = { username:p1name, PlayerName:p1name, TokenId:p1.TokenId||p1.tokenId||'', entityId:p1.EntityId||p1.entityId||'', EntityId:p1.EntityId||p1.entityId||'', CountryName:p1.CountryName||p1.countryName||'', betUsd:p1.BetUsd||p1.betUsd||0, Status:p1.Status||p1.status||'0', gameID:p1.GameID||p1.gameID||2, games_entryID:p1.GamesEntryID||p1.gamesEntryID||p1.games_entryID||0, GamesEntryID:p1.GamesEntryID||p1.gamesEntryID||p1.games_entryID||0, prizeUSD:p1.PrizeUSD||p1.prizeUSD||0, isBot:p1.IsBot||p1.isBot||0 };
-
+			
 			defaultSettings.twoPlayer = true;
 			goPage('game');
 		}
 		// online job
-
+		
 		$.players['gamePlayer'+ 0].text = removeCharsBetweenParentheses($.players['gamePlayer'+ 0].text);
 		$.players['gamePlayer'+ 1].text = removeCharsBetweenParentheses($.players['gamePlayer'+ 1].text);
 
@@ -1376,12 +1375,12 @@ function createSocket() {
 
 	socket.on("waitingGroupMember", (opponent) => {
 		timeData.isDown = true;
-
+	
 		boardSettings.timerDown = 1200000
-
+	
 		textDisplay.effectduration = 1200000;
 		var end = Date.now() + textDisplay.effectduration;
-
+	
 		(function frame() {
 		  // launch a few confetti from the left edge
 		  confetti({
@@ -1400,9 +1399,9 @@ function createSocket() {
 			requestAnimationFrame(frame);
 		  }
 		})();
-
+	
 		alertTxt.text = opponent[0].name;
-
+	
 	});
 
 	socket.on('joinedRoom', (roomName) => {
@@ -1423,6 +1422,7 @@ function createSocket() {
 	});
 
 	socket.on('giveup', (playerName) => {
+		if (_endGameCalled) return;
 		if (parseInt(playerName) < 0) {
 			textDisplay.giveup = textDisplay.bEmployee == false ? 0 : 1
 			boardSettings.isSubmitResult = false;
@@ -1443,7 +1443,7 @@ function createSocket() {
 			endGame();
 		}
 	});
-
+	
 	socket.on('opponentMove', (moveData) => {
 		// Handle opponent's move
 		if (gameData.ai == false) {
@@ -1510,12 +1510,13 @@ function createSocket() {
 		textDisplay.effectduration = '0'; // stop confetti countdown
 		gameData.ai = false;
 		gameData.complete = false;  // 🔧 FIX: Mark game as NOT complete
+		_endGameCalled = false;
 		gameData.paused = false;    // 🔧 FIX: Mark game as NOT paused
 		gameData.moving = false;
 		textDisplay.giveup = 'no';  // 🔧 FIX: Reset giveup so result page doesn't auto-trigger
 		winStatus = '';             // 🔧 CRITICAL FIX: Reset winStatus so game doesn't auto-submit result!
 		boardSettings.isSubmitResult = true; // re-enable result submission
-
+		
 		var players = data.players;
 		var p0 = players[0]; var p1 = players[1];
 		var p0name = p0.PlayerName||p0.playerName||p0.username||'P1';
@@ -1529,7 +1530,7 @@ function createSocket() {
 		$.players['gamePlayer'+0].text = removeCharsBetweenParentheses(p0name);
 		$.players['gamePlayer'+1].text = removeCharsBetweenParentheses(p1name);
 		defaultSettings.twoPlayer = true;
-
+		
 		// 🔧 FIX: Sync timer from server's lastMoveTime — accurate to what opponent sees
 		// Minimum 3 seconds so game has time to render before any timeout
 		timeData.enable = true;
@@ -1558,15 +1559,19 @@ function createSocket() {
 			timeData.playerTimer = 30000;
 			timeData.opponentTimer = _syncedRemaining;
 		}
-
+		
 		// 🔧 FIX: DON'T call toggleGameTimer(true) — it resets startDate to NOW
 		// which overwrites the synced value above → timer starts from 30s instead of continuing
 		timeData.enable = true;
-
+		
 		goPage('game');
-		// 🔧 FIX: buildBoard() creates the board grid (gameData.board[][])
-		// Without it, restoreBoardFromState → placePiece → crash (no grid)
-		// buildBoard() also places fresh pieces but restoreBoardFromState replaces them
+		// Since startGame() is skipped during resume, set up what it would have done
+		gameData.paused = false;
+		gameData.moving = false;
+		if (!gameData.settings || !gameData.settings.size) {
+			gameData.settings = { size: defaultSettings.size || 8, rowFill: 3, multipleJump: true };
+		}
+		buildPlayers();
 		buildBoard();
 		// Restore saved pieces 400ms after buildBoard completes
 		var _resumeData = data;
@@ -1694,6 +1699,7 @@ function joinGame(socket) {
 function startGame(){
 	gameData.paused = false;
 	gameData.complete = false;
+	_endGameCalled = false;
 	gameData.player = 0;
 	gameData.moving = false;
 
@@ -1756,10 +1762,10 @@ function saveGame(score, opponentscore, winner, winStatus){
 	const tokenkey = urlParams.get('t'); // Returns 'value1'
 	localStorage.setItem('t', tokenkey);
 
-
+	
 	var tokenID = localStorage.getItem("t");
-
-
+	
+	
 	if (tokenID != undefined && tokenID != '' && (gameData.ai == true || winStatus == 'win'))
 	{
 		localStorage.removeItem("t");
@@ -1768,7 +1774,7 @@ function saveGame(score, opponentscore, winner, winStatus){
 			url: '/result',
 			data: {score:score, user: Player1, opponentScore: opponentscore, oppenent: Player2, winner: winner, room: textDisplay.room, t: tokenID, gameID: Player1.gameID},
 			success: function (result) {
-
+			  
 			  if (result.success == true) {
 				if (result.PriseUsd != undefined)
 				{
@@ -1829,7 +1835,7 @@ function buildPlayers(){
 	for(var n=0; n<2; n++){
 		$.players['gameIconContainer'+ n].removeAllChildren();
 
-
+		
 		if ( typeof initSocket == 'function' && multiplayerSettings.enable && socketData.online) {
 
 		}else{
@@ -1859,13 +1865,13 @@ function buildPlayers(){
 							black:{frames: [2], speed:_speed},
 							blackking:{frames: [3], speed:_speed}
 						};
-
+		
 		iconsData = new createjs.SpriteSheet({
 			"images": [loader.getResult(iconID)],
 			"frames": _frame,
 			"animations": _animations
 		});
-
+		
 		$.players['gameIcon'+ n] = new createjs.Sprite(iconsData, gameData.icons[n]);
 		$.players['gameIconShadow'+ n] = new createjs.Bitmap(loader.getResult('icon'+gameData.icon+'shadow'));
 		centerReg($.players['gameIconShadow'+ n]);
@@ -1876,7 +1882,7 @@ function buildPlayers(){
 			"frames": _frame,
 			"animations": _animations
 		});
-
+		
 		var oppIndex = n == 0 ? 1 : 0;
 		$.players['gameIconOpp'+ n] = new createjs.Sprite(iconsData, gameData.icons[oppIndex]);
 		$.players['gameIconOppShadow'+ n] = new createjs.Bitmap(loader.getResult('icon'+gameData.icon+'shadow'));
@@ -1908,7 +1914,7 @@ function buildPlayers(){
 
 			const flagWidth = 36; // Set your desired width here
 			const flagHeight = 27; // Set your desired height here
-
+		
 			flagImg.onload = function(container, order_n, isBot) {
 				// This function will be called when the image is loaded
 				return function() {
@@ -1917,7 +1923,7 @@ function buildPlayers(){
 					// Set static width and height of the bitmap
 					bitmap.scaleX = flagWidth / bitmap.image.width;
 					bitmap.scaleY = flagHeight / bitmap.image.height;
-
+		
 					// Center the bitmap within the container
 					// bitmap.regX = flagWidth + parseInt(bitmap.image.width / 2) - 15;
 
@@ -1985,7 +1991,7 @@ function buildBoard(){
 			var bgMoveB = new createjs.Bitmap(loader.getResult('icon'+gameData.icon+gameData.icons[1]+'h'));
 			centerReg(bgMoveB);
 			bgMoveA.visible = bgMoveB.visible = false;
-
+			
 			gameData.board[r][c] = new createjs.Shape();
 			gameData.board[r][c].x = bgMoveA.x = bgMoveB.x = positionData.x;
 			gameData.board[r][c].y = bgMoveA.y = bgMoveB.y = positionData.y;
@@ -2042,7 +2048,7 @@ function buildBoard(){
 								}
 							}
 						}
-
+						
 					});
 				}
 			}
@@ -2139,7 +2145,7 @@ function highlightPiece(){
 	if(pieceJumpArr.length > 0){
 		gameData.mustJump = true;
 		displayPlayerStatus(gameData.player, "jump");
-
+		
 		for(var p=0; p<pieceMoveArr.length; p++){
 			var resetPiece = pieceMoveArr[p];
 			resetPiece.highlight.visible = false;
@@ -2330,7 +2336,7 @@ function movePlayerNext(thisPiece){
  * 
  */
 function nextPlayerTurn() {
-
+	
 	var gameComplete = false;
 	countPiece();
 	if(playerData.piece == 0){
@@ -2342,14 +2348,14 @@ function nextPlayerTurn() {
 		playSound("soundComplete");
 		showGameStatus('win', $.players['gamePlayer'+ 0].text);
 	}
-
+    
 	hidePlayerTurn();
 	if(gameComplete){
 		gameData.complete = true;
 		endGame();
 	}else{
 		togglePlayer();
-
+		
 		// 🔧 FIX: Check if current player has any available moves
 		// If not → they lose (no moves available = stalemate/loss)
 		if (!hasAvailableMoves()) {
@@ -2362,7 +2368,7 @@ function nextPlayerTurn() {
 			endGame();
 			return;
 		}
-
+		
 		saveStateViaSignalR();
 		displayPlayerTurn();
 
@@ -2460,7 +2466,7 @@ function checkGameComplete() {
 		console.log('🔍 checkGameComplete: game already complete/paused, skip');
 		return;
 	}
-
+	
 	console.log('🔍 checkGameComplete called - gameData.complete:', gameData.complete);
 	var gameComplete = false;
 	countPiece();
@@ -2642,7 +2648,7 @@ function displayPlayerTurn(){
 
 	togglePlayerTimer();
 	highlightPiece();
-
+	
 	// 🔧 FIX: Start game loop to update timer every frame
 	startGameLoop();
 }
@@ -2707,7 +2713,7 @@ function showGameStatus(con, player){
 
 	var statusShape = {color:"#fff", stroke:"#3F280D", space:80, strokeNum:7, radius:25, w:0, h:50};
 	statusShape.w = statusTxt.getMeasuredWidth() + statusShape.space;
-
+	
 	statusContainer.alpha = 0;
 	TweenMax.to(statusContainer, .5, {alpha:1, overwrite:true, onComplete:function(){
 		TweenMax.to(statusContainer, .5, {delay:3, alpha:0, overwrite:true});
@@ -2742,7 +2748,7 @@ function getCurrentPiece(r,c){
 			newPieceIndex = n;
 		}
 	}
-
+	
 	if(newPieceIndex == -1 || !gameData.piece[newPieceIndex].highlight.visible){
 		playSound("soundError");
 		return;
@@ -2792,14 +2798,14 @@ function placePiece(r,c,player){
 						black:{frames: [2], speed:_speed},
 						blackking:{frames: [3], speed:_speed}
 					};
-
-
+	
+	
 	iconsData = new createjs.SpriteSheet({
 		"images": [loader.getResult(iconID)],
 		"frames": _frame,
 		"animations": _animations
 	});
-
+		
 	var newIcon = new createjs.Sprite(iconsData, gameData.icons[player]);
 	var newIconShadow = new createjs.Bitmap(loader.getResult('icon'+gameData.icon+'shadow'));
 	centerReg(newIconShadow);
@@ -2867,7 +2873,7 @@ function placePiece(r,c,player){
 				togglePieceDragEvent(evt, 'drop')
 			}
 			else if (((textDisplay.bEmployee == false && gameData.player == 0) || (textDisplay.bEmployee == true && gameData.player == 1))) {
-
+				
 				if (socket != null)
 				{
 					socket.emit('move', {con: 'drop', data: {
@@ -2918,7 +2924,7 @@ function confettiParticle() {
 	this.tilt = Math.floor(Math.random() * 33) - 11;
 	this.tiltAngleIncremental = Math.random() * 0.07 + 0.05;
 	this.tiltAngle = 0;
-
+  
 	this.draw = function() {
 		context.beginPath();
 		context.lineWidth = this.r / 2;
@@ -2931,27 +2937,27 @@ function confettiParticle() {
 
 function Draw() {
 	const results = [];
-
+  
 	// Magical recursive functional love
 	requestAnimationFrame(Draw);
-
+  
 	//context.clearRect(0, 0, windowW, window.innerHeight);
-
+  
 	for (var i = 0; i < maxConfettis; i++) {
 	  results.push(particles[i].draw());
 	}
-
+  
 	let particle = {};
 	let remainingFlakes = 0;
 	for (var i = 0; i < maxConfettis; i++) {
 	  particle = particles[i];
-
+  
 	  particle.tiltAngle += particle.tiltAngleIncremental;
 	  particle.y += (Math.cos(particle.d) + 3 + particle.r / 2) / 2;
 	  particle.tilt = Math.sin(particle.tiltAngle - i / 3) * 15;
-
+  
 	  if (particle.y <= windowH) remainingFlakes++;
-
+  
 	  // If a confetti has fluttered out of view,
 	  // bring it back to above the viewport and let if re-fall.
 	  if (particle.x > stageW * 2 + 20 || particle.x < -20 || particle.y > windowH) {
@@ -2960,7 +2966,7 @@ function Draw() {
 		particle.tilt = Math.floor(Math.random() * 10) - 20;
 	  }
 	}
-
+  
 	return results;
   }
 
@@ -3006,7 +3012,7 @@ function togglePieceDragEvent(obj, con){
 		}
 		gameData.aiMove = true;
 	}
-
+	
 	switch(con){
 		case 'drag':
 			var global = boardContainer.localToGlobal(obj.target.x, obj.target.y);
@@ -3021,7 +3027,7 @@ function togglePieceDragEvent(obj, con){
 				boardIconContainer.setChildIndex(obj.target, boardIconContainer.numChildren-1);
 			}
 		break;
-
+		
 		case 'move':
 			if(gameData.drag.status){
 				// obj.target.offset = offset;
@@ -3036,7 +3042,7 @@ function togglePieceDragEvent(obj, con){
 				obj.target.shadow.y = moveY + boardSettings.shadowY;
 			}
 		break;
-
+		
 		case 'drop':
 			var foundDropZone = false;
 			for(var r=0; r<gameData.settings.size; r++){
@@ -3064,7 +3070,7 @@ function togglePieceDragEvent(obj, con){
 				resetPieces();
 				resetValidMove();
 				highlightPiece();
-
+				
 				obj.target.x = gameData.drag.x;
 				obj.target.y = gameData.drag.y;
 				obj.target.shadow.x = gameData.drag.x + boardSettings.shadowX;
@@ -3124,7 +3130,7 @@ function moveAI() {
 		}
 	}
 
-
+	
 	if (postData.length > 0) {
 
 		// Player2.depth: if 0, easy. if 3, medium. if 7, hard
@@ -3143,11 +3149,11 @@ function moveAI() {
 						'data': postData
 					},
 					success: function(response) {
-
+	
 						if (response.success == true) {
-
+	
 							var moves = [];
-
+	
 							for (var i = 0; i < gameData.piece.length; i++) {
 								thisPiece = gameData.piece[i];
 								if (thisPiece.color == gameData.player) {
@@ -3161,12 +3167,12 @@ function moveAI() {
 									}
 								}
 							}	
-
+							
 							if (!moves.length) {
 								nextPlayerTurn();
 								return;
 							}
-
+	
 							for (let index_move = 0; index_move < moves.length; index_move++) {
 								if (moves[index_move][0].nx == response.start.x && moves[index_move][0].ny == response.start.y) {
 									var move = moves[index_move];
@@ -3176,7 +3182,7 @@ function moveAI() {
 									animatePiece(thisPiece, true);
 								}
 							}
-
+	
 						}
 						else {
 							var moves = [];
@@ -3197,11 +3203,11 @@ function moveAI() {
 								nextPlayerTurn();
 								return;
 							}
-
+	
 							move = getBestMove(moves);
 							thisPiece = move[0];
 							diag = move[1];
-
+	
 							thisPiece.dnx = thisPiece.nx + diag[0];
 							thisPiece.dny = thisPiece.ny + diag[1];
 							animatePiece(thisPiece, true);
@@ -3209,7 +3215,7 @@ function moveAI() {
 					},
 					error: function(xhr, status, error) {
 						console.log(status, error);
-
+	
 						var moves = [];
 						for (var i = 0; i < gameData.piece.length; i++) {
 							thisPiece = gameData.piece[i];
@@ -3228,11 +3234,11 @@ function moveAI() {
 							nextPlayerTurn();
 							return;
 						}
-
+	
 						var move = getBestMove(moves);
 						thisPiece = move[0];
 						diag = move[1];
-
+	
 						thisPiece.dnx = thisPiece.nx + diag[0];
 						thisPiece.dny = thisPiece.ny + diag[1];
 						animatePiece(thisPiece, true);
@@ -3268,7 +3274,7 @@ function moveAI() {
 			thisPiece.dny = thisPiece.ny + diag[1];
 			animatePiece(thisPiece, true);
 		}
-
+		
 
 	}
 }
@@ -3496,7 +3502,7 @@ function togglePlayerTimer(){
 	timeData.startDate = new Date();
 	// Allow timer emit again — reconnect grace period is over
 	window._suppressTimerEmit = false;
-
+	
 	if(gameData.player == 0){
 		timeData.opponentAccumulate = timeData.opponentTimer;
 	}else{
@@ -3515,12 +3521,12 @@ let gameLoopInterval = null;
 function startGameLoop() {
 	// Stop existing interval to prevent duplicates
 	if (gameLoopInterval) clearInterval(gameLoopInterval);
-
+	
 	// Update timer every 100ms (10 times per second for smooth countdown)
 	gameLoopInterval = setInterval(() => {
 		updateGame();
 	}, 100);
-
+	
 	console.log('▶️ Game loop started - updating timer every 100ms');
 }
 
@@ -3581,7 +3587,7 @@ function updateTimer(){
 		});
 		return;
 	}
-
+	
 	//timerTxt.text = millisecondsToTimeGame(timeData.timer);
 	$.players['gameTimer'+ 0].text = millisecondsToTimeGame(timeData.playerTimer);
 	$.players['gameTimer'+ 1].text = millisecondsToTimeGame(timeData.opponentTimer);
@@ -3697,7 +3703,7 @@ function updateTimerDown(){
 			}else if(timeData.timer < 5000){
 				playSound('soundCountdown');
 			}
-
+			
 			timeData.oldTimer = timeData.timer;
 		}
 	}
@@ -3712,6 +3718,7 @@ function updateTimerDown(){
 var _connStatusDiv = null;
 function showConnectionStatus(state) {
 	if (typeof document === 'undefined') return;
+	if (state === 'reconnecting' && (gameData.complete || curPage === 'result')) return;
 	try {
 		if (!_connStatusDiv) {
 			_connStatusDiv = document.createElement('div');
@@ -3751,7 +3758,7 @@ function saveStateViaSignalR() {
 		var s = JSON.stringify(gameData.piece.map(function(p){return{nx:p.nx,ny:p.ny,color:p.color,type:p.type};}));
 		if (s === _lastSaveState) return; // skip if unchanged
 		_lastSaveState = s;
-
+		
 		// 🔧 FIX: Try socket first, HTTP fallback if disconnected
 		// IIS restarts every 60s — during the 3-5s gap, socket is dead
 		// HTTP POST ensures state reaches the server on the NEXT request after restart
@@ -3796,13 +3803,16 @@ function saveStateViaHTTP(roomName, boardState, currentPlayer, p1Score, p2Score)
 }
 
 function restoreBoardFromState(pieces, currentPlayer, p1Score, p2Score) {
-	if (!pieces || pieces.length === 0) return;
+	if (!pieces || !Array.isArray(pieces) || pieces.length === 0) {
+		console.warn('⚠️ restoreBoardFromState: invalid pieces data, skipping');
+		return;
+	}
 	try {
 		// 🔧 CRITICAL FIX: Prevent auto-end on reconnect
 		gameData.complete = false;
 		gameData.paused = false;
 		winStatus = '';
-
+		
 		for (var i=0;i<gameData.piece.length;i++) boardIconContainer.removeChild(gameData.piece[i].highlight,gameData.piece[i].shadow,gameData.piece[i]);
 		gameData.piece = [];
 		for (var s=0;s<pieces.length;s++) {
@@ -3828,18 +3838,26 @@ window.addEventListener('beforeunload', function() {
 	}
 });
 
+var _endGameCalled = false;
 function endGame(){
+	if (_endGameCalled) return; // prevent double calls
+	_endGameCalled = true;
 	console.log('🔴 endGame() called');
-
+	
 	stopGameLoop();
 	gameData.paused = true;
 	gameData.complete = true;
 	toggleGameTimer(false);
-	// 🔧 FIX: Tell server to remove the room — game is over
 	if (socket != null && textDisplay.room) {
 		socket.emit('disconnect_game');
+		// Stop SignalR after 2s to prevent infinite reconnect loop after game ends
+		setTimeout(function() {
+			if (socket && socket.disconnect) {
+				socket.disconnect();
+				console.log('🔌 SignalR disconnected — game over');
+			}
+		}, 2000);
 	}
-	// 🔧 FIX: Mark game as ended — F5 after this redirects to beta7 instead of new game
 	try { sessionStorage.setItem('gameEnded', '1'); } catch(e) {}
 	currentRoomName = '';
 	try { sessionStorage.removeItem('activeGame'); } catch(e) {}
@@ -3856,15 +3874,15 @@ function millisecondsToTimeGame(milli) {
 	var milliseconds = milli % 1000;
 	var seconds = Math.floor((milli / 1000) % 60);
 	var minutes = Math.floor((milli / (60 * 1000)) % 60);
-
+	
 	if(seconds<10){
 		seconds = '0'+seconds;  
 	}
-
+	
 	if(minutes<10){
 		minutes = '0'+minutes;  
 	}
-
+	
 	if (milli > 0)
 	{
 		return minutes+':'+seconds;
@@ -3914,7 +3932,7 @@ function getY(params) {
 
 function addImage(params) {
 	if (params.frame == params.frames) {
-
+		
 	}
 	else if (params.frame < params.frames) {
 
@@ -3943,7 +3961,7 @@ function addImage(params) {
 		let imageCtx = imagesCanvas[name].getContext('2d');
 		imageCtx.drawImage(image, 0, 0, cardWidth, cardHeight);
 		context.drawImage(imagesCanvas[name], getX(params), getY(params));  
-
+		
 		params.frame = params.frame + 1;
 		window.requestAnimationFrame(addImage.bind(null, params))
 	}
@@ -3951,7 +3969,7 @@ function addImage(params) {
 
 function addConvertImage(params) {
 	if (params.frame == params.frames) {
-
+		
 	}
 	else if (params.frame > params.frames) {
 
@@ -3980,7 +3998,7 @@ function addConvertImage(params) {
 		let imageCtx = imagesCanvas[name].getContext('2d');
 		imageCtx.drawImage(image, 0, 0, cardWidth, cardHeight);
 		context.drawImage(imagesCanvas[name], getX(params), getY(params));  
-
+		
 		params.frame = params.frame - 1;
 		window.requestAnimationFrame(addConvertImage.bind(null, params))
 	}
@@ -4079,12 +4097,12 @@ function toggleFullScreen() {
  */
 function share(action){
 	gtag('event','click',{'event_category':'share','event_label':action});
-
+	
 	var loc = 'https://beta7.player1.win/games/2/checkers'//location.href
 
 	var curr_loc = location.href
 	curr_loc = curr_loc.substring(0, curr_loc.lastIndexOf("/") + 1);
-
+	
 	var title = '';
 	var text = '';
 
@@ -4094,12 +4112,12 @@ function share(action){
 	{
 		prizeUSD = Player1.prizeUSD;
 	}
-
+	
 	title = shareTitle.replace("[SCORE]", prizeUSD);
 	text = shareMessage.replace("[SCORE]", prizeUSD);
-
+	
 	var shareurl = '';
-
+	
 	if( action == 'tiktok' ) {
 		shareurl = 'https://www.tiktok.com/@exampleuser/video/1234567890123456789?text=' + encodeURIComponent(text) + " " + encodeURIComponent(loc);
 	}else if( action == 'facebook' ){
@@ -4110,7 +4128,7 @@ function share(action){
 	}else if( action == 'whatsapp' ) {
 		shareurl = "whatsapp://send?text=" + encodeURIComponent(text) + " " + encodeURIComponent(loc);
 	}
-
+	
 	window.open(shareurl);
 }
 
